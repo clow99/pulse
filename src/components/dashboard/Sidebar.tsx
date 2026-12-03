@@ -14,8 +14,6 @@ interface Site {
 }
 interface SidebarProps {
   orgName: string;
-  siteName: string;
-  orgId: string;
   sites: Site[];
 }
 
@@ -134,11 +132,11 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
 
   return (
     <>
-      <div className="pulse-mobile-bar">
+      <header className="pulse-workspace-bar" inert={open}>
         <button
           ref={menuButton}
           type="button"
-          className="pulse-icon-button"
+          className="pulse-icon-button pulse-menu-trigger"
           aria-label="Open navigation"
           aria-expanded={open}
           aria-controls="pulse-navigation"
@@ -146,21 +144,37 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
         >
           <DashboardIcon name="menu" />
         </button>
-        <span className="pulse-mobile-brand">
-          <PulseLogo width={78} decorative />
-          <span className="pulse-muted">
-            /{' '}
-            {sections
-              .flatMap((s) => s.items)
-              .find(([path]) => pathname === `/${path}`)?.[1] ||
-              (pathname.startsWith('/settings')
-                ? 'Settings'
-                : pathname.startsWith('/projects/')
-                  ? 'Project'
-                  : 'Workspace')}
+        <span className="pulse-workspace-label" title={orgName}>
+          <span className="pulse-workspace-avatar" aria-hidden="true">
+            {orgName.trim().charAt(0).toUpperCase() || 'P'}
           </span>
+          <span>{orgName}</span>
         </span>
-      </div>
+        <div className="pulse-site-context">
+          <DashboardIcon name="globe" />
+          <select
+            aria-label="Website"
+            value={siteId}
+            disabled={!sites.length}
+            onChange={(event) => {
+              const next = new URLSearchParams(params.toString());
+              next.set('siteId', event.target.value);
+              router.push(`${pathname}?${next}`, { scroll: false });
+            }}
+          >
+            {!sites.length && <option value="">No websites yet</option>}
+            {sites.map((site) => (
+              <option key={site.id} value={site.id}>
+                {site.domain || site.name}
+              </option>
+            ))}
+          </select>
+          <DashboardIcon name="chevronDown" width={14} height={14} />
+        </div>
+        <Link href={reportHref('settings/sites')} className="pulse-manage-sites" aria-label="Manage sites" title="Manage sites">
+          <DashboardIcon name="settings" width={16} height={16} />
+        </Link>
+      </header>
       {open && (
         <div
           className="pulse-sidebar-backdrop"
@@ -179,7 +193,7 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
             aria-label="Pulse overview"
             onClick={() => setOpen(false)}
           >
-            <PulseLogo width={116} priority />
+            <PulseLogo width={101} priority />
           </Link>
           <button
             className="pulse-icon-button pulse-sidebar-close"
@@ -189,37 +203,6 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
           >
             <DashboardIcon name="close" />
           </button>
-        </div>
-        <div className="pulse-workspace-picker">
-          <span className="pulse-workspace-label">
-            <span className="pulse-workspace-avatar" aria-hidden="true">
-              {orgName.trim().charAt(0).toUpperCase() || 'P'}
-            </span>
-            <span>{orgName}</span>
-          </span>
-          <label htmlFor="pulse-site-select">Website</label>
-          <select
-            id="pulse-site-select"
-            value={siteId}
-            disabled={!sites.length}
-            onChange={(event) => {
-              const next = new URLSearchParams(params.toString());
-              next.set('siteId', event.target.value);
-              router.push(`${pathname}?${next}`, { scroll: false });
-              setOpen(false);
-            }}
-          >
-            {!sites.length && <option value="">No websites yet</option>}
-            {sites.map((site) => (
-              <option key={site.id} value={site.id}>
-                {site.name || site.domain}
-              </option>
-            ))}
-          </select>
-          <span className="pulse-site-domain">
-            {sites.find((site) => site.id === siteId)?.domain ||
-              'Add a site to start collecting data'}
-          </span>
         </div>
         <nav className="pulse-sidebar-nav" aria-label="Main navigation">
           {sections.map((section) => (
@@ -241,9 +224,6 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
                 >
                   <DashboardIcon name={path} />
                   <span>{label}</span>
-                  {pathname === `/${path}` && (
-                    <span className="pulse-nav-active-dot" />
-                  )}
                 </Link>
               ))}
             </div>
@@ -265,10 +245,6 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
             <DashboardIcon name="logout" />
             Sign out
           </button>
-          <div className="pulse-sidebar-note">
-            <span />
-            Privacy-first analytics
-          </div>
         </div>
       </aside>
     </>

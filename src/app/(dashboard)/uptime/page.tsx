@@ -131,24 +131,28 @@ export default function UptimePage() {
           label: 'Status',
           value: summary.currentStatus === 'up' ? 1 : 0,
           change: 0,
+          hideChange: true,
           formatFn: () => statusLabel,
         },
         {
           label: 'Uptime',
           value: summary.uptimePercentage,
           change: 0,
+          hideChange: true,
           formatFn: (n: number) => `${n.toFixed(2)}%`,
         },
         {
           label: 'Avg Response',
           value: summary.avgResponseTime,
           change: 0,
+          hideChange: true,
           formatFn: (n: number) => `${Math.round(n)}ms`,
         },
         {
           label: 'Total Checks',
           value: summary.totalChecks,
           change: 0,
+          hideChange: true,
         },
       ]
     : [];
@@ -158,7 +162,7 @@ export default function UptimePage() {
       <div className="pulse-page">
         <div className="pulse-page-header">
           <div>
-            <Title level="h2" size="lg">Uptime Monitor</Title>
+            <Title level="h1" size="lg">Uptime monitor</Title>
             <p style={{ fontSize: '0.875rem', color: 'var(--pulse-text-secondary)', marginTop: '0.25rem' }}>
               Track availability and response times for your sites
             </p>
@@ -193,7 +197,7 @@ export default function UptimePage() {
 
         {stats.length > 0 && (
           <div className="pulse-section">
-            <StatsCards stats={stats} />
+            <StatsCards stats={stats} className="pulse-overview-metrics" staticValues />
           </div>
         )}
 

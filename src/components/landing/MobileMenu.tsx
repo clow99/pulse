@@ -1,170 +1,88 @@
 'use client';
 
 import Link from 'next/link';
-import { createPortal } from 'react-dom';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PulseLogo } from '@/components/brand/PulseLogo';
+import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
 import styles from './landing.module.css';
 
-const mobileLinks = [
-  { label: 'Product', href: '#product' },
-  { label: 'Privacy', href: '#privacy' },
-  { label: 'Agent access', href: '#agents' },
-  { label: 'Self-hosting', href: '#self-hosting' },
-  { label: 'Questions', href: '#questions' },
-];
-
-export function MobileMenu() {
-  const [isOpen, setIsOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  const closeMenu = useCallback((restoreFocus = false) => {
-    setIsOpen(false);
-    if (restoreFocus) {
-      window.requestAnimationFrame(() => triggerRef.current?.focus());
-    }
-  }, []);
+export function MobileMenu({ links }: { links: { href: string; label: string }[] }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) return;
-
-    const panel = panelRef.current;
+    if (!open) return;
+    const dialog = dialogRef.current;
+    const desktop = window.matchMedia('(min-width: 901px)');
     const previousOverflow = document.body.style.overflow;
-    const background = ['main-content', 'landing-site-header', 'landing-footer']
-      .map((id) => document.getElementById(id))
-      .filter((element): element is HTMLElement => element !== null)
-      .map((element) => ({ element, inert: element.inert }));
     document.body.style.overflow = 'hidden';
-    background.forEach(({ element }) => {
-      element.inert = true;
-    });
-    const focusable = panel?.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled])',
-    );
-    focusable?.[0]?.focus();
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeMenu(true);
-        return;
-      }
-
-      if (event.key !== 'Tab' || !focusable?.length) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown);
-    const onResize = () => {
-      if (window.innerWidth > 900) closeMenu();
+    const closeOnDesktop = () => {
+      if (desktop.matches) dialog?.close();
     };
-    window.addEventListener('resize', onResize);
+    desktop.addEventListener('change', closeOnDesktop);
     return () => {
       document.body.style.overflow = previousOverflow;
-      background.forEach(({ element, inert }) => {
-        element.inert = inert;
-      });
-      document.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('resize', onResize);
+      desktop.removeEventListener('change', closeOnDesktop);
     };
-  }, [isOpen, closeMenu]);
+  }, [open]);
+
+  const close = () => dialogRef.current?.close();
 
   return (
     <div className={styles.mobileMenuRoot}>
       <button
-        ref={triggerRef}
         type="button"
         className={styles.menuTrigger}
-        aria-expanded={isOpen}
+        aria-expanded={open}
+        aria-haspopup="dialog"
         aria-controls="landing-mobile-menu"
-        aria-label={isOpen ? 'Close navigation menu' : 'Open navigation menu'}
-        onClick={() => setIsOpen((current) => !current)}
+        aria-label="Open navigation menu"
+        onClick={() => {
+          dialogRef.current?.showModal();
+          setOpen(true);
+        }}
       >
-        <span />
-        <span />
+        <DashboardIcon name="menu" width={21} height={21} />
       </button>
-
-      {isOpen
-        ? createPortal(
-            <div className={styles.mobileMenuLayer}>
-              <button
-                type="button"
-                className={styles.mobileMenuBackdrop}
-                aria-label="Close navigation menu"
-                tabIndex={-1}
-                onClick={() => closeMenu(true)}
-              />
-              <div
-                ref={panelRef}
-                id="landing-mobile-menu"
-                className={styles.mobileMenuPanel}
-                role="dialog"
-                aria-modal="true"
-                aria-label="Main navigation"
-              >
-                <div className={styles.mobileMenuHeader}>
-                  <span className={styles.mobileMenuLabel}>Navigate</span>
-                  <button
-                    type="button"
-                    className={styles.mobileMenuClose}
-                    aria-label="Close navigation menu"
-                    onClick={() => closeMenu(true)}
-                  >
-                    <span aria-hidden="true">&times;</span>
-                  </button>
-                </div>
-                <nav
-                  className={styles.mobileMenuNav}
-                  aria-label="Mobile navigation"
-                >
-                  {mobileLinks.map((link) => (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      onClick={() => closeMenu()}
-                    >
-                      {link.label}
-                      <span aria-hidden="true">↗</span>
-                    </Link>
-                  ))}
-                </nav>
-                <div className={styles.mobileMenuActions}>
-                  <Link
-                    href="/demo"
-                    className={styles.secondaryButton}
-                    onClick={() => closeMenu()}
-                  >
-                    Private preview
-                  </Link>
-                  <Link
-                    href="/self-host"
-                    className={styles.primaryButton}
-                    onClick={() => closeMenu()}
-                  >
-                    Explore self-hosting
-                  </Link>
-                  <Link
-                    href="/login"
-                    className={styles.mobileSignIn}
-                    onClick={() => closeMenu()}
-                  >
-                    Already use Pulse? Sign in
-                  </Link>
-                </div>
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
+      <dialog
+        ref={dialogRef}
+        id="landing-mobile-menu"
+        className={styles.mobileMenuPanel}
+        aria-label="Main navigation"
+        onClose={() => setOpen(false)}
+        onClick={(event) => {
+          if (event.target !== event.currentTarget) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          if (event.clientX < rect.left || event.clientX > rect.right) close();
+        }}
+      >
+        <div className={styles.mobileMenuHeader}>
+          <PulseLogo width={88} />
+          <button
+            type="button"
+            className={styles.menuTrigger}
+            aria-label="Close navigation menu"
+            onClick={close}
+          >
+            <DashboardIcon name="close" />
+          </button>
+        </div>
+        <nav className={styles.mobileMenuNav} aria-label="Mobile navigation">
+          {[...links, { label: 'Questions', href: '/#questions' }].map((link) => (
+            <Link key={link.href} href={link.href} onClick={close}>
+              {link.label} <DashboardIcon name="arrow" width={16} height={16} />
+            </Link>
+          ))}
+        </nav>
+        <div className={styles.mobileMenuActions}>
+          <Link href="/demo" className={styles.primaryButton} onClick={close}>
+            Preview access
+          </Link>
+          <Link href="/login" className={styles.secondaryButton} onClick={close}>
+            Sign in
+          </Link>
+        </div>
+      </dialog>
     </div>
   );
 }

@@ -47,18 +47,20 @@ export function StatsCards({
                 />
               )}
         </div>
-        {!stat.hideChange && (
-          <div className="pulse-stat-change">
-            <Badge
-              variant={stat.change >= 0 ? 'success' : 'danger'}
-              size="sm"
-            >
-              {stat.change >= 0 ? '\u2191' : '\u2193'}{' '}
-              {Math.abs(stat.change).toFixed(1)}%
-            </Badge>
-          </div>
-        )}
-        {stat.detail ? <div className="pulse-stat-detail">{stat.detail}</div> : null}
+        <div className="pulse-stat-foot">
+          {!stat.hideChange && (
+            <div className="pulse-stat-change">
+              <Badge
+                variant={stat.change > 0 ? 'success' : stat.change < 0 ? 'danger' : 'default'}
+                size="sm"
+              >
+                {stat.change > 0 ? '\u2191 ' : stat.change < 0 ? '\u2193 ' : ''}
+                {Math.abs(stat.change).toFixed(1)}%
+              </Badge>
+            </div>
+          )}
+          {stat.detail ? <div className="pulse-stat-detail">{stat.detail}</div> : null}
+        </div>
       </Card.Body>
     </Card>
   ));

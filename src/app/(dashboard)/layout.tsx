@@ -37,7 +37,6 @@ export default async function DashboardLayout({
     <Providers>
       <DashboardShell
         orgName={org.name}
-        orgId={org.id}
         sites={sites.map((s) => ({ id: s.id, name: s.name, domain: s.domain }))}
       >
         {children}

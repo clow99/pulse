@@ -1,6 +1,7 @@
 import type { SVGProps } from 'react';
 
 const paths: Record<string, string> = {
+  chevronDown: 'm6 9 6 6 6-6',
   overview: 'M3 12h4l3-8 4 16 3-8h4',
   portfolio: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   pages: 'M14 2H5v20h14V7z M14 2v6h5 M8 12h8 M8 16h6',

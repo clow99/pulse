@@ -4,124 +4,78 @@ import { LandingHeader } from '@/components/landing/LandingHeader';
 import { ProductTour } from '@/components/landing/ProductTour';
 import { AgentExample } from '@/components/landing/AgentExample';
 import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
-import styles from '@/components/landing/landing.module.css';
 import { PulseLogo } from '@/components/brand/PulseLogo';
+import { DEMO_SNAPSHOT } from '@/lib/demo-data';
+import styles from '@/components/landing/landing.module.css';
+
+const title = 'Pulse — Your website, in focus.';
+const description =
+  'Privacy-first web analytics, uptime monitoring, and AI-source attribution. Explore sample reports and learn about private-preview access.';
 
 export const metadata: Metadata = {
-  title: 'Pulse — Know your traffic. See the whole picture.',
-  description:
-    'Privacy-first web analytics, uptime monitoring, and AI-source attribution. Explore Pulse and its private-preview availability.',
+  title: { absolute: title },
+  description,
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
     url: '/',
     siteName: 'Pulse',
-    title: 'Pulse — Know your traffic. See the whole picture.',
-    description:
-      'Analytics, reliability, and scoped agent reports in one focused workspace.',
+    title,
+    description,
     images: [
-      {
-        url: '/opengraph-image',
-        width: 1200,
-        height: 630,
-        alt: 'Pulse privacy-first analytics dashboard',
-      },
+      { url: '/opengraph-image', width: 1200, height: 630, alt: 'Pulse privacy-first analytics' },
     ],
   },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Pulse — Know your traffic. See the whole picture.',
-    description: 'Privacy-first analytics, uptime, and AI-source attribution.',
-    images: ['/opengraph-image'],
-  },
+  twitter: { card: 'summary_large_image', title, description, images: ['/opengraph-image'] },
 };
-
-const features = [
-  {
-    icon: 'acquisition',
-    number: '01',
-    title: 'Understand the journey.',
-    description:
-      'Follow visitors from their first referral to the pages, events, and goals that matter.',
-    details: [
-      'Referrers, campaigns, and AI sources',
-      'Custom events, goals, and funnels',
-      'Revenue attribution by channel',
-    ],
-  },
-  {
-    icon: 'uptime',
-    number: '02',
-    title: 'Keep an eye on the experience.',
-    description:
-      'Bring availability and performance into the same workspace as your audience.',
-    details: [
-      'Uptime and response-time history',
-      'Incidents and notification channels',
-      'Optional Core Web Vitals collection',
-    ],
-  },
-  {
-    icon: 'insights',
-    number: '03',
-    title: 'Put your reports to work.',
-    description:
-      'Share the right context with your team, your tools, and the agents you choose.',
-    details: [
-      'CSV and JSON report exports',
-      'Read-only, shareable reports',
-      'Scoped REST and MCP access',
-    ],
-  },
-];
 
 const questions = [
   {
     question: 'Can I use Pulse today?',
     answer: (
       <>
-        Pulse is currently in private preview. Evaluation access is
-        invitation-only, with no public signup or checkout.{' '}
-        <Link href="/demo">Read the access details</Link>, or{' '}
-        <Link href="/login">sign in</Link> if you already have an account.
+        Pulse is in private preview for invited participants. You can explore the sample reports on
+        this page, <Link href="/pricing">compare evaluation options</Link>, or{' '}
+        <Link href="/login">sign in with an existing account</Link>.
       </>
     ),
   },
   {
-    question: 'Does Pulse use tracking cookies?',
+    question: 'How does Pulse recognize a visit?',
     answer: (
       <>
-        The first-party tracker does not set visitor cookies by default and
-        respects Do Not Track. It uses a temporary visit identifier in session
-        storage to connect pageviews within a visit. Dashboard authentication is
-        separate from visitor tracking.
+        The first-party tracker uses a temporary identifier in session storage to group pageviews
+        within a visit. It respects Do Not Track and runs without visitor tracking cookies by
+        default. <Link href="/privacy">Read the privacy notice</Link>.
       </>
     ),
   },
   {
-    question: 'Can I host Pulse on my own infrastructure?',
+    question: 'What does self-hosting require?',
     answer: (
       <>
-        A self-managed release is being prepared around Docker and PostgreSQL.
-        You operate the database, backups, reverse proxy, and scheduler. The
-        release is coming soon;{' '}
-        <Link href="/self-host">review the expected setup</Link> before planning
-        an installation.
+        The planned self-managed release uses Docker and PostgreSQL. Your team operates the
+        database, backups, reverse proxy, and scheduler.{' '}
+        <Link href="/self-host">Review the expected setup</Link>.
       </>
     ),
   },
   {
-    question: 'What can an external AI agent access?',
+    question: 'Which reports can an AI agent read?',
     answer: (
       <>
-        Agents use revocable tokens with explicit report scopes and can be
-        limited to a single site. REST and MCP report access does not give an
-        agent direct database access. Supported report requests are recorded in
-        the agent audit log.
+        You grant access to individual report scopes and can restrict a token to one site. Supported
+        report requests are recorded in the agent audit log. You can revoke a token when the work is
+        done.
       </>
     ),
   },
 ];
+
+const pageRows = DEMO_SNAPSHOT.overview.topPages.slice(0, 3);
+const eventRows = DEMO_SNAPSHOT.overview.recentEvents.slice(0, 3);
+const sourceRows = DEMO_SNAPSHOT.acquisition.sources.slice(0, 3);
+const format = (value: number) => value.toLocaleString('en-US');
 
 export default function LandingPage() {
   return (
@@ -132,102 +86,93 @@ export default function LandingPage() {
       <LandingHeader />
       <main id="main-content" tabIndex={-1}>
         <section className={styles.hero} aria-labelledby="hero-title">
-          <div className={styles.heroGlow} aria-hidden="true" />
-          <div className={styles.heroCopy}>
-            <p className={styles.heroBadge}>
-              <span />
-              Privacy-first web analytics
-              <span className={styles.badgeDivider}>/</span>Private preview
-            </p>
-            <h1 id="hero-title">
-              Know your traffic.
-              <br />
-              <span>See the whole picture.</span>
-            </h1>
-            <p className={styles.heroDescription}>
-              Understand who finds you, what they do, and how your site
-              performs. Analytics, uptime, and AI-source attribution in one
-              focused workspace.
-            </p>
-            <div className={styles.heroActions}>
-              <a href="#product" className={styles.primaryButton}>
-                Explore the product
-                <DashboardIcon name="arrow" />
-              </a>
-              <Link href="/demo" className={styles.secondaryButton}>
-                Private-preview details
-              </Link>
+          <div className={styles.heroInner}>
+            <div className={styles.heroCopy}>
+              <p className={styles.heroKicker}>
+                <i aria-hidden="true" /> Privacy-first web analytics
+              </p>
+              <h1 id="hero-title">
+                Your website,
+                <br />
+                <em>in focus.</em>
+              </h1>
+              <p className={styles.heroDescription}>
+                See where visitors come from, what they do, and how your site holds up. Bring
+                traffic, conversions, and uptime into one workspace.
+              </p>
+              <div className={styles.heroActions}>
+                <a href="#product" className={styles.primaryButton}>
+                  Explore the reports <DashboardIcon name="arrow" width={17} height={17} />
+                </a>
+                <Link href="/demo" className={styles.textLink}>
+                  Preview access <span aria-hidden="true">↗</span>
+                </Link>
+              </div>
             </div>
-            <p className={styles.heroNote}>
-              Cookie-free tracking. Your infrastructure. A clearer view.
-            </p>
-          </div>
-          <div id="product" className={styles.tourAnchor}>
             <ProductTour />
           </div>
         </section>
 
-        <section
-          className={styles.foundationStrip}
-          aria-label="Pulse foundations"
-        >
-          <span>
-            <DashboardIcon name="overview" />
-            Cookie-free by default
-          </span>
-          <span>
-            <DashboardIcon name="settings" />
-            Built for your infrastructure
-          </span>
-          <span>
-            <DashboardIcon name="events" />
-            Analytics + reliability
-          </span>
-          <span>
-            <DashboardIcon name="insights" />
-            Ready for your agents
-          </span>
-        </section>
-
-        <section
-          className={styles.featuresSection}
-          aria-labelledby="features-title"
-        >
-          <div className={styles.sectionHeading}>
-            <p className={styles.eyebrow}>
-              Less switching. More understanding.
-            </p>
-            <h2 id="features-title">
-              From the first visit
-              <br />
-              to the next decision.
-            </h2>
-            <p>
-              Bring the reports you check every day into one place, with the
-              context to connect them.
-            </p>
-          </div>
-          <div className={styles.featureGrid}>
-            {features.map((feature) => (
-              <article key={feature.number} className={styles.feature}>
-                <div className={styles.featureTop}>
-                  <span className={styles.featureIcon}>
-                    <DashboardIcon name={feature.icon} width={23} height={23} />
-                  </span>
-                  <span>{feature.number}</span>
-                </div>
-                <h3>{feature.title}</h3>
-                <p>{feature.description}</p>
-                <ul>
-                  {feature.details.map((detail) => (
-                    <li key={detail}>
-                      <span aria-hidden="true">✓</span>
-                      {detail}
-                    </li>
+        <section className={styles.reportsSection} aria-labelledby="reports-title">
+          <div className={styles.sectionInner}>
+            <div className={styles.reportsHeading}>
+              <div>
+                <p className={styles.eyebrow}>Inside the reports</p>
+                <h2 id="reports-title">Follow the visitor journey.</h2>
+              </div>
+              <p>
+                Trace a visit from the first referral to the actions that matter to your business.
+              </p>
+            </div>
+            <div className={styles.featureGrid}>
+              <article className={styles.feature}>
+                <DashboardIcon name="acquisition" width={23} height={23} />
+                <h3>Traffic sources</h3>
+                <p>Compare campaigns, referrals, and visitors arriving from AI assistants.</p>
+                <dl className={styles.featureData}>
+                  {sourceRows.map((source) => (
+                    <div key={source.label}>
+                      <dt>
+                        <i aria-hidden="true" style={{ width: `${source.percentage * 2}%` }} />
+                        <span>{source.label}</span>
+                      </dt>
+                      <dd>{source.percentage.toFixed(1)}%</dd>
+                    </div>
                   ))}
-                </ul>
+                </dl>
               </article>
-            ))}
+              <article className={styles.feature}>
+                <DashboardIcon name="pages" width={23} height={23} />
+                <h3>Top pages</h3>
+                <p>Find the pages people land on and see where they spend their visits.</p>
+                <dl className={styles.featureData}>
+                  {pageRows.map((page) => (
+                    <div key={page.path}>
+                      <dt>
+                        <code>{page.path}</code>
+                      </dt>
+                      <dd>{format(page.pageviews)} views</dd>
+                    </div>
+                  ))}
+                </dl>
+              </article>
+              <article className={styles.feature}>
+                <DashboardIcon name="funnels" width={23} height={23} />
+                <h3>Events &amp; goals</h3>
+                <p>Measure signups, product milestones, and the steps people take between them.</p>
+                <dl className={styles.featureData}>
+                  {eventRows.map((event) => (
+                    <div key={event.name}>
+                      <dt>{event.name}</dt>
+                      <dd>{format(event.count)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </article>
+            </div>
+            <p className={styles.dataCaption}>
+              Sample reports · {DEMO_SNAPSHOT.site.domain} · {DEMO_SNAPSHOT.period}
+            </p>
           </div>
         </section>
 
@@ -235,54 +180,51 @@ export default function LandingPage() {
           id="privacy"
           className={styles.privacySection}
           aria-labelledby="privacy-title"
+          tabIndex={-1}
         >
-          <div className={styles.privacyIntro}>
-            <p className={styles.eyebrow}>Privacy is part of the foundation</p>
-            <h2 id="privacy-title">
-              Your analytics.
-              <br />
-              <span>Your ground rules.</span>
-            </h2>
-            <p>
-              Useful product data should come with clear boundaries. Pulse keeps
-              collection deliberate and access under your control.
-            </p>
-            <Link href="/self-host" className={styles.textLink}>
-              Explore the self-managed approach
-              <DashboardIcon name="arrow" />
-            </Link>
-          </div>
-          <div className={styles.privacyPrinciples}>
-            <article>
-              <span>01</span>
-              <div>
-                <h3>No visitor tracking cookies by default.</h3>
-                <p>
-                  The first-party tracker uses a temporary visit identifier in
-                  session storage, rather than setting visitor cookies.
-                </p>
-              </div>
-            </article>
-            <article>
-              <span>02</span>
-              <div>
-                <h3>Respect a visitor’s choice.</h3>
-                <p>
-                  The tracker respects Do Not Track. Core Web Vitals collection
-                  is optional.
-                </p>
-              </div>
-            </article>
-            <article>
-              <span>03</span>
-              <div>
-                <h3>Control where your data lives.</h3>
-                <p>
-                  The self-managed architecture uses your PostgreSQL database
-                  and infrastructure. The public release is coming soon.
-                </p>
-              </div>
-            </article>
+          <div className={styles.sectionInner}>
+            <div className={styles.privacyIntro}>
+              <p className={styles.eyebrow}>Privacy &amp; collection</p>
+              <h2 id="privacy-title">
+                Understand a visit.
+                <br />
+                <em>Respect the visitor.</em>
+              </h2>
+              <Link href="/privacy" className={styles.textLink}>
+                Read the privacy notice <DashboardIcon name="arrow" />
+              </Link>
+            </div>
+            <div className={styles.principles}>
+              <article>
+                <DashboardIcon name="overview" />
+                <div>
+                  <h3>Cookie-free by default</h3>
+                  <p>
+                    A temporary identifier in session storage connects pageviews within a visit.
+                  </p>
+                </div>
+              </article>
+              <article>
+                <DashboardIcon name="settings" />
+                <div>
+                  <h3>Visitor preferences</h3>
+                  <p>
+                    The tracker honors Do Not Track. Site owners can opt in to Core Web Vitals
+                    collection.
+                  </p>
+                </div>
+              </article>
+              <article>
+                <DashboardIcon name="technology" />
+                <div>
+                  <h3>Your infrastructure</h3>
+                  <p>
+                    The planned self-managed release runs on Docker and your PostgreSQL database.{' '}
+                    <Link href="/self-host">See the requirements</Link>.
+                  </p>
+                </div>
+              </article>
+            </div>
           </div>
         </section>
 
@@ -290,88 +232,22 @@ export default function LandingPage() {
           id="agents"
           className={styles.agentSection}
           aria-labelledby="agents-title"
+          tabIndex={-1}
         >
-          <div className={styles.agentCopy}>
-            <p className={styles.eyebrow}>
-              A better starting point for your agents
-            </p>
-            <h2 id="agents-title">
-              Give them context.
-              <br />
-              <span>Keep control.</span>
-            </h2>
-            <p>
-              Let your agent work with analytics and uptime reports through REST
-              or MCP. Choose the site, grant the report scopes it needs, and
-              revoke access when you’re done.
-            </p>
-            <div className={styles.agentTags}>
-              <span>Site-scoped tokens</span>
-              <span>Read-only reports</span>
-              <span>Audited requests</span>
+          <div className={styles.sectionInner}>
+            <div className={styles.agentCopy}>
+              <p className={styles.eyebrow}>Agent access</p>
+              <h2 id="agents-title">
+                Give your tools
+                <br />
+                <em>the right context.</em>
+              </h2>
+              <p>
+                Let an agent read analytics and uptime reports through REST or MCP. Choose its site
+                and scopes, audit its requests, and revoke access when the work is done.
+              </p>
             </div>
-            <a className={styles.textLink} href="#questions">
-              How agent access works
-              <DashboardIcon name="arrow" />
-            </a>
-          </div>
-          <AgentExample />
-        </section>
-
-        <section
-          id="self-hosting"
-          className={styles.accessSection}
-          aria-labelledby="access-title"
-        >
-          <div className={styles.sectionHeading}>
-            <p className={styles.eyebrow}>Where Pulse is today</p>
-            <h2 id="access-title">
-              A focused product.
-              <br />A considered rollout.
-            </h2>
-            <p>
-              Pulse is in private preview. Here’s what that means for access and
-              self-hosting.
-            </p>
-          </div>
-          <div className={styles.accessGrid}>
-            <article className={styles.accessCard}>
-              <span className={styles.accessLabel}>
-                <i />
-                Invitation-only
-              </span>
-              <h3>Private preview</h3>
-              <p>
-                Evaluation access is coordinated privately with invited
-                participants. Public signup, fixed-price plans, and checkout are
-                not available.
-              </p>
-              <Link href="/demo" className={styles.secondaryButton}>
-                Read access details
-                <DashboardIcon name="arrow" />
-              </Link>
-              <Link href="/login" className={styles.subtleLink}>
-                Already invited? Sign in ↗
-              </Link>
-            </article>
-            <article className={styles.accessCard}>
-              <span className={`${styles.accessLabel} ${styles.comingSoon}`}>
-                Coming soon
-              </span>
-              <h3>Self-managed release</h3>
-              <p>
-                A deployment model built around Docker, PostgreSQL, and your own
-                domain. Review the expected architecture and operational
-                requirements.
-              </p>
-              <Link href="/self-host" className={styles.secondaryButton}>
-                Explore self-hosting
-                <DashboardIcon name="arrow" />
-              </Link>
-              <Link href="/pricing" className={styles.subtleLink}>
-                Review evaluation options ↗
-              </Link>
-            </article>
+            <AgentExample />
           </div>
         </section>
 
@@ -379,63 +255,48 @@ export default function LandingPage() {
           id="questions"
           className={styles.faqSection}
           aria-labelledby="faq-title"
+          tabIndex={-1}
         >
-          <div>
-            <p className={styles.eyebrow}>A few useful answers</p>
-            <h2 id="faq-title">
-              Before you
-              <br />
-              take a closer look.
-            </h2>
-          </div>
-          <div className={styles.faqList}>
-            {questions.map(({ question, answer }) => (
-              <details key={question}>
-                <summary>
-                  {question}
-                  <span aria-hidden="true">+</span>
-                </summary>
-                <div className={styles.faqAnswer}>{answer}</div>
-              </details>
-            ))}
+          <div className={styles.sectionInner}>
+            <h2 id="faq-title">Questions about Pulse</h2>
+            <div className={styles.faqList}>
+              {questions.map(({ question, answer }) => (
+                <details key={question}>
+                  <summary>
+                    {question}
+                    <span aria-hidden="true">+</span>
+                  </summary>
+                  <div className={styles.faqAnswer}>{answer}</div>
+                </details>
+              ))}
+            </div>
           </div>
         </section>
 
-        <section className={styles.closingCta} aria-labelledby="closing-title">
-          <div>
-            <p className={styles.eyebrow}>The signal is all here</p>
-            <h2 id="closing-title">Make room for a clearer view.</h2>
-            <p>
-              Explore the reports. Understand the approach. See where Pulse
-              fits.
-            </p>
+        <section id="self-hosting" className={styles.accessSection} aria-labelledby="access-title">
+          <div className={styles.sectionInner}>
+            <div>
+              <p className={styles.eyebrow}>Private preview</p>
+              <h2 id="access-title">Evaluating Pulse?</h2>
+              <p>Hosted and self-managed evaluations are invitation-only.</p>
+            </div>
+            <Link href="/pricing" className={styles.primaryButton}>
+              View evaluation options <DashboardIcon name="arrow" />
+            </Link>
           </div>
-          <a className={styles.primaryButton} href="#product">
-            Take another look
-            <DashboardIcon name="arrow" />
-          </a>
         </section>
       </main>
       <footer id="landing-footer" className={styles.footer}>
-        <div className={styles.footerTop}>
-          <Link href="/" className={styles.footerBrand}>
-            <PulseLogo width={116} />
-            <span>Web analytics with perspective.</span>
+        <div className={styles.sectionInner}>
+          <Link href="/" aria-label="Pulse home">
+            <PulseLogo width={96} />
           </Link>
           <nav aria-label="Footer navigation">
-            <a href="#product">Product</a>
-            <a href="#privacy">Privacy</a>
+            <a href="#product">Product tour</a>
             <Link href="/self-host">Self-hosting</Link>
-            <Link href="/pricing">Evaluation options</Link>
+            <Link href="/demo">Preview access</Link>
             <Link href="/login">Sign in</Link>
           </nav>
-        </div>
-        <div className={styles.footerBottom}>
-          <span>Analytics, reliability, and agent reports.</span>
-          <Link href="/demo">
-            <span className={styles.footerDot} />
-            Currently in private preview
-          </Link>
         </div>
       </footer>
     </div>

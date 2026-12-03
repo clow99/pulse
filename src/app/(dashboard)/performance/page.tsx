@@ -101,7 +101,7 @@ export default function PerformancePage() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+        <div className="pulse-report-pair">
           <div className="pulse-section">
             <Title level="h3" size="sm">Devices</Title>
             <ReportTable columns={qualityColumns} data={data?.devices ?? []} />

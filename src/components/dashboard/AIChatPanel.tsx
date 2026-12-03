@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { DashboardIcon } from './DashboardIcon';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -30,8 +30,6 @@ const MIN_PANEL_HEIGHT = 360;
 const MAX_PANEL_HEIGHT = 900;
 
 export function AIChatPanel({ siteId }: AIChatPanelProps) {
-  const searchParams = useSearchParams();
-  const selectedSiteId = searchParams.get('siteId') || siteId;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
@@ -44,6 +42,7 @@ export function AIChatPanel({ siteId }: AIChatPanelProps) {
   });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const request = useRef<AbortController | null>(null);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -90,12 +89,12 @@ export function AIChatPanel({ siteId }: AIChatPanelProps) {
     }
   }, [isOpen, isMinimized]);
 
-  useEffect(() => {
-    setMessages([]);
-  }, [selectedSiteId]);
+  useEffect(() => () => request.current?.abort(), []);
 
   const sendMessage = useCallback(async (content: string) => {
-    if (!content.trim() || isStreaming || !selectedSiteId) return;
+    if (!content.trim() || request.current || !siteId) return;
+    const controller = new AbortController();
+    request.current = controller;
 
     const userMessage: ChatMessage = { role: 'user', content: content.trim() };
     const updatedMessages = [...messages, userMessage];
@@ -106,10 +105,11 @@ export function AIChatPanel({ siteId }: AIChatPanelProps) {
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
+        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: updatedMessages,
-          siteId: selectedSiteId,
+          siteId,
         }),
       });
 
@@ -119,13 +119,11 @@ export function AIChatPanel({ siteId }: AIChatPanelProps) {
           ...prev,
           { role: 'assistant', content: err.error || 'Something went wrong.' },
         ]);
-        setIsStreaming(false);
         return;
       }
 
       const reader = res.body?.getReader();
       if (!reader) {
-        setIsStreaming(false);
         return;
       }
 
@@ -136,7 +134,7 @@ export function AIChatPanel({ siteId }: AIChatPanelProps) {
 
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done || controller.signal.aborted) break;
 
         const text = decoder.decode(value, { stream: true });
         const lines = text.split('\n');
@@ -165,14 +163,16 @@ export function AIChatPanel({ siteId }: AIChatPanelProps) {
         }
       }
     } catch {
+      if (controller.signal.aborted) return;
       setMessages((prev) => [
         ...prev,
         { role: 'assistant', content: 'Failed to connect. Please try again.' },
       ]);
     } finally {
-      setIsStreaming(false);
+      request.current = null;
+      if (!controller.signal.aborted) setIsStreaming(false);
     }
-  }, [messages, isStreaming, selectedSiteId]);
+  }, [messages, siteId]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -263,8 +263,8 @@ export function AIChatPanel({ siteId }: AIChatPanelProps) {
           aria-label="Open AI chat"
           title="Open AI chat"
         >
-          <span className="pulse-chat-toggle-icon">&#10024;</span>
-          <span className="pulse-chat-toggle-label">Open Pulse AI</span>
+          <DashboardIcon name="insights" width={19} height={19} />
+          <span className="pulse-chat-toggle-label">Pulse AI</span>
         </button>
       )}
 
@@ -293,7 +293,7 @@ export function AIChatPanel({ siteId }: AIChatPanelProps) {
             {/* Header */}
             <div className="pulse-chat-header">
               <div className="pulse-chat-header-icon">
-                <span>&#10024;</span>
+                <DashboardIcon name="insights" />
               </div>
               <span className="pulse-chat-header-title">Pulse AI Assistant</span>
               <div className="pulse-chat-header-actions">
@@ -338,7 +338,7 @@ export function AIChatPanel({ siteId }: AIChatPanelProps) {
                 <div className="pulse-chat-messages">
                   {messages.length === 0 && (
                     <div className="pulse-chat-welcome">
-                      <div className="pulse-chat-welcome-icon">&#10024;</div>
+                      <div className="pulse-chat-welcome-icon"><DashboardIcon name="insights" width={30} height={30} /></div>
                       <p className="pulse-chat-welcome-title">
                         What can I help you with?
                       </p>
@@ -383,12 +383,14 @@ export function AIChatPanel({ siteId }: AIChatPanelProps) {
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder="Ask anything..."
+                    aria-label="Message Pulse AI"
                     rows={1}
                     disabled={isStreaming}
                   />
                   <button
                     type="submit"
                     className="pulse-chat-send"
+                    aria-label="Send message"
                     disabled={!input.trim() || isStreaming}
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

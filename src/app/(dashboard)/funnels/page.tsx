@@ -146,36 +146,43 @@ export default function FunnelsPage() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
           <Card variant="shadow">
-            <Card.Header><Title level="h3" size="sm">Create Goal</Title></Card.Header>
+            <Card.Header><Title level="h2" size="sm">Create goal</Title></Card.Header>
             <Card.Body>
               <div style={{ display: 'grid', gap: '0.75rem' }}>
-                <Input placeholder="Goal name" value={goalName} onChange={(e) => setGoalName(e.target.value)} />
-                <select className="pulse-select" value={goalType} onChange={(e) => setGoalType(e.target.value as 'pageview' | 'event')}>
-                  <option value="pageview">Pageview</option>
-                  <option value="event">Event</option>
-                </select>
-                <Input placeholder={goalType === 'pageview' ? '/pricing or /docs/*' : 'signup_complete'} value={goalTarget} onChange={(e) => setGoalTarget(e.target.value)} />
-                <Button variant="primary" onClick={createGoal}>Add Goal</Button>
+                <Input label="Goal name" value={goalName} onChange={(e) => setGoalName(e.target.value)} />
+                <label className="pulse-funnel-field">Goal type
+                  <select className="pulse-select" value={goalType} onChange={(e) => setGoalType(e.target.value as 'pageview' | 'event')}>
+                    <option value="pageview">Pageview</option>
+                    <option value="event">Event</option>
+                  </select>
+                </label>
+                <Input label={goalType === 'pageview' ? 'Page path' : 'Event name'} placeholder={goalType === 'pageview' ? '/pricing or /docs/*' : 'signup_complete'} value={goalTarget} onChange={(e) => setGoalTarget(e.target.value)} />
+                <Button variant="primary" disabled={!siteId || !goalName.trim() || !goalTarget.trim()} onClick={createGoal}>Add goal</Button>
               </div>
             </Card.Body>
           </Card>
 
           <Card variant="shadow">
-            <Card.Header><Title level="h3" size="sm">Create Funnel</Title></Card.Header>
+            <Card.Header><Title level="h2" size="sm">Create funnel</Title></Card.Header>
             <Card.Body>
               <div style={{ display: 'grid', gap: '0.75rem' }}>
-                <Input placeholder="Funnel name" value={funnelName} onChange={(e) => setFunnelName(e.target.value)} />
-                <select className="pulse-select" value={funnelMode} onChange={(e) => setFunnelMode(e.target.value as 'sequential' | 'strict')}>
-                  <option value="sequential">Sequential</option>
-                  <option value="strict">Strict</option>
-                </select>
-                {[stepA, stepB, stepC].map((value, index) => (
-                  <select key={index} className="pulse-select" value={value} onChange={(e) => [setStepA, setStepB, setStepC][index](e.target.value)}>
-                    <option value="">{index < 2 ? `Step ${index + 1}` : 'Optional step 3'}</option>
-                    {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.name}</option>)}
+                <Input label="Funnel name" value={funnelName} onChange={(e) => setFunnelName(e.target.value)} />
+                <label className="pulse-funnel-field">Matching mode
+                  <select className="pulse-select" value={funnelMode} onChange={(e) => setFunnelMode(e.target.value as 'sequential' | 'strict')}>
+                    <option value="sequential">Sequential</option>
+                    <option value="strict">Strict</option>
                   </select>
+                </label>
+                {[stepA, stepB, stepC].map((value, index) => (
+                  <label key={index} className="pulse-funnel-field">
+                    {index < 2 ? `Step ${index + 1}` : 'Step 3 (optional)'}
+                    <select className="pulse-select" value={value} onChange={(e) => [setStepA, setStepB, setStepC][index](e.target.value)}>
+                      <option value="">{goals.length ? 'Choose a goal' : 'Create a goal first'}</option>
+                      {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.name}</option>)}
+                    </select>
+                  </label>
                 ))}
-                <Button variant="primary" onClick={createFunnel}>Add Funnel</Button>
+                <Button variant="primary" disabled={!siteId || !funnelName.trim() || [stepA, stepB, stepC].filter(Boolean).length < 2} onClick={createFunnel}>Add funnel</Button>
               </div>
             </Card.Body>
           </Card>
@@ -248,9 +255,9 @@ export default function FunnelsPage() {
                       <div><strong>{funnel.name}</strong> <Badge size="sm" variant="info">{funnel.mode}</Badge></div>
                       <span>{funnel.conversionRate.toFixed(2)}% conversion</span>
                     </div>
-                    <div style={{ display: 'grid', gap: '0.5rem', overflowX: 'auto' }}>
+                    <div className="pulse-funnel-steps">
                       {funnel.steps.map((step) => (
-                        <div key={step.goalId} style={{ display: 'grid', gridTemplateColumns: '2rem minmax(12rem, 1fr) auto auto', gap: '0.75rem', alignItems: 'center', minWidth: '32rem' }}>
+                        <div key={step.goalId} className="pulse-funnel-step">
                           <span>{step.position}</span>
                           <span style={{ overflowWrap: 'anywhere' }}>{step.name}</span>
                           <span>{step.count.toLocaleString()}</span>

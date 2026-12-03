@@ -20,12 +20,10 @@ export const useDashboard = () => useContext(DashboardContext);
 export function DashboardShell({
   children,
   orgName,
-  orgId,
   sites,
 }: {
   children: React.ReactNode;
   orgName: string;
-  orgId: string;
   sites: DashboardSite[];
 }) {
   const searchParams = useSearchParams();
@@ -40,15 +38,13 @@ export function DashboardShell({
         </a>
         <Sidebar
           orgName={orgName}
-          siteName={selectedSite?.name ?? selectedSite?.domain ?? ''}
-          orgId={orgId}
           sites={sites}
         />
         <main id="dashboard-content" className="dashboard-main" tabIndex={-1}>
           {children}
         </main>
         <div id="dashboard-assistant">
-          <AIChatPanel siteId={selectedSite?.id ?? ''} />
+          {selectedSite && <AIChatPanel key={selectedSite.id} siteId={selectedSite.id} />}
         </div>
       </div>
     </DashboardContext.Provider>

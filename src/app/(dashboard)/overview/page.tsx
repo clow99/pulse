@@ -6,7 +6,7 @@ import { format, parseISO } from 'date-fns';
 import { useSearchParams } from 'next/navigation';
 import { useDashboard } from '@/components/dashboard/DashboardShell';
 import { StatsCards, type StatItem } from '@/components/dashboard/StatsCards';
-import { AreaChart } from '@/components/dashboard/AreaChart';
+import { TrafficHistory } from '@/components/dashboard/TrafficHistory';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
 import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
 import { UptimeSummaryCard } from '@/components/dashboard/UptimeSummaryCard';
@@ -205,26 +205,42 @@ export default function OverviewPage() {
     <div className="pulse-page pulse-overview-page">
       <header className="pulse-overview-heading">
         <div>
-          <p className="pulse-overview-eyebrow">Your website, at a glance</p>
-          <h1>
-            Overview<span className="pulse-heading-dot">.</span>
-          </h1>
+          <h1>Overview</h1>
           <p className="pulse-overview-subtitle">
             {site ? (
               <>
-                <strong>{site.name}</strong>
+                <strong>{site.name || site.domain}</strong>
                 <span className="pulse-subtitle-divider">/</span>
-                {site.domain}
+                {period}
               </>
             ) : (
               'Connect your first website to start exploring your analytics.'
             )}
           </p>
         </div>
-        <Link href="/settings/sites" className="pulse-action-button">
-          Manage sites
-          <DashboardIcon name="arrow" />
-        </Link>
+        {siteId && (
+          <div className="pulse-overview-actions">
+            <button
+              className="pulse-action-button"
+              disabled={loading}
+              onClick={() => setRefresh((n) => n + 1)}
+            >
+              <DashboardIcon
+                name="refresh"
+                className={loading ? 'pulse-is-spinning' : ''}
+              />
+              Refresh
+            </button>
+            <button
+              className="pulse-action-button primary"
+              disabled={!report || loading || exporting}
+              onClick={exportReport}
+            >
+              <DashboardIcon name="download" />
+              {exporting ? 'Exporting…' : 'Export CSV'}
+            </button>
+          </div>
+        )}
       </header>
 
       {!siteId ? (
@@ -243,35 +259,8 @@ export default function OverviewPage() {
       ) : (
         <>
           <div className="pulse-overview-toolbar">
-            <div>
-              <p className="pulse-control-label">Reporting period</p>
-              <DateRangePicker from={from} to={to} onChange={setRange} showSummary={false} />
-            </div>
-            <div className="pulse-overview-actions">
-              <button
-                className="pulse-action-button"
-                disabled={loading}
-                onClick={() => setRefresh((n) => n + 1)}
-              >
-                <DashboardIcon
-                  name="refresh"
-                  className={loading ? 'pulse-is-spinning' : ''}
-                />
-                Refresh
-              </button>
-              <button
-                className="pulse-action-button"
-                disabled={!report || loading || exporting}
-                onClick={exportReport}
-              >
-                <DashboardIcon name="download" />
-                {exporting ? 'Exporting…' : 'Export CSV'}
-              </button>
-            </div>
-          </div>
-          <div className="pulse-overview-period">
-            <span>{period}</span>
-            <span role="status">
+            <DateRangePicker from={from} to={to} onChange={setRange} showSummary={false} />
+            <span className="pulse-update-time" role="status">
               {loading
                 ? 'Updating report…'
                 : error
@@ -337,32 +326,12 @@ export default function OverviewPage() {
                     className="pulse-chart-container pulse-traffic-card"
                     aria-labelledby="traffic-title"
                   >
-                    <div className="pulse-panel-heading">
-                      <div>
-                        <p className="pulse-control-label">Audience</p>
-                        <h2 id="traffic-title">Traffic over time</h2>
-                      </div>
-                      <div className="pulse-chart-legend">
-                        <span>
-                          <i />
-                          Visitors
-                        </span>
-                        <span>
-                          <i />
-                          Pageviews
-                        </span>
-                      </div>
-                    </div>
                     {data.timeseries.length && data.stats.pageviews > 0 ? (
-                      <AreaChart
-                        data={data.timeseries}
-                        height={300}
-                        staticRender
-                      />
+                      <TrafficHistory data={data.timeseries} />
                     ) : (
                       <div className="pulse-inline-empty">
                         <DashboardIcon name="overview" width={30} height={30} />
-                        <h3>No traffic in this period</h3>
+                        <h2 id="traffic-title">No traffic in this period</h2>
                         <p>
                           Try a wider date range, or check that your tracking
                           script is installed.
@@ -374,7 +343,6 @@ export default function OverviewPage() {
                       </div>
                     )}
                     <div className="pulse-traffic-footer">
-                      <span>Privacy-first. No cookies required.</span>
                       <Link href={href('acquisition')}>
                         Explore acquisition
                         <DashboardIcon name="arrow" />
@@ -437,10 +405,9 @@ export default function OverviewPage() {
                   <section className="pulse-chart-container">
                     <div className="pulse-panel-heading">
                       <div>
-                        <p className="pulse-control-label">Content</p>
                         <h2>Top pages</h2>
                       </div>
-                      <Link href={href('pages')}>
+                      <Link href={href('pages')} aria-label="View all pages">
                         View all
                         <DashboardIcon name="arrow" />
                       </Link>
@@ -483,10 +450,9 @@ export default function OverviewPage() {
                   <section className="pulse-chart-container">
                     <div className="pulse-panel-heading">
                       <div>
-                        <p className="pulse-control-label">Acquisition</p>
                         <h2>Top referrers</h2>
                       </div>
-                      <Link href={href('acquisition')}>
+                      <Link href={href('acquisition')} aria-label="View all referrers">
                         View all
                         <DashboardIcon name="arrow" />
                       </Link>
@@ -532,9 +498,6 @@ export default function OverviewPage() {
                   <section className="pulse-overview-insights">
                     <div className="pulse-panel-heading">
                       <div>
-                        <p className="pulse-control-label">
-                          Action center · current findings
-                        </p>
                         <h2>Insights to explore</h2>
                       </div>
                       <Link href={href('insights')}>

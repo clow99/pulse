@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
-import { PulseLogo } from '@/components/brand/PulseLogo';
+import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
+import { PreviewPageFrame } from '@/components/demo/PreviewPageFrame';
+import shared from '@/components/demo/PreviewPage.module.css';
 import Link from 'next/link';
 import styles from './pricing.module.css';
 
@@ -35,83 +37,63 @@ export const metadata: Metadata = {
   },
 };
 
-const plans = [
-  {
-    name: 'Self-managed preview',
-    availability: 'Private preview',
-    audience: 'For invited operators evaluating Pulse on infrastructure they control.',
-    features: ['Docker + Postgres deployment', 'Cookie-free web analytics', 'Goals, funnels, revenue, uptime', 'Private-preview evaluation access'],
-  },
-  {
-    name: 'Managed preview',
-    availability: 'Private preview',
-    audience: 'For invited operators evaluating a hosted Pulse environment.',
-    features: ['Hosted tracker and database', 'Conversion recipes', 'Uptime monitoring', 'Agent-ready reports'],
-  },
-];
-
 export default function PricingPage() {
   return (
-    <div className={styles.page}>
-      <a className={styles.skipLink} href="#pricing">
-        Skip to pricing
-      </a>
-
-      <header className={styles.header}>
-        <nav className={styles.nav} aria-label="Primary navigation">
-          <Link className={styles.brand} href="/" aria-label="Pulse home">
-            <PulseLogo width={132} priority />
-          </Link>
-          <div className={styles.navLinks}>
-            <Link href="/demo">Private preview</Link>
-            <Link href="/self-host">Self-hosting</Link>
-            <Link className={styles.navAction} href="/login">
-              Invited sign in
-            </Link>
-          </div>
-        </nav>
-      </header>
-
-      <main id="pricing">
-        <section className={styles.hero}>
-          <p className={styles.eyebrow}>Private preview</p>
-          <h1>Evaluate self-managed or hosted Pulse privately.</h1>
-          <p className={styles.subtitle}>
-            Public purchasing is not available. Preview scope, capacity, support,
-            and any future pricing are reviewed directly with invited participants.
-          </p>
-        </section>
-
-        <section className={styles.grid} aria-label="Pulse pricing plans">
-          {plans.map((plan) => (
-            <article key={plan.name} className={styles.card}>
-              <p className={styles.planBadge}>Invitation only</p>
-              <div>
-                <h2>{plan.name}</h2>
-                <strong>{plan.availability}</strong>
-                <p className={styles.audience}>{plan.audience}</p>
-              </div>
-              <ul>
-                {plan.features.map((feature) => (
-                  <li key={feature}>{feature}</li>
-                ))}
-              </ul>
-              <p>
-                Already invited? <Link href="/login">Sign in to continue.</Link>
-              </p>
-            </article>
-          ))}
-        </section>
-
-        <p className={styles.note}>
-          No public purchase, checkout, registration, or fixed-price offer is available.
+    <PreviewPageFrame>
+      <section className={shared.hero} aria-labelledby="pricing-title">
+        <p className={shared.kicker}>Pricing &amp; availability</p>
+        <h1 id="pricing-title" className={shared.title}>Two ways to evaluate Pulse.</h1>
+        <p className={shared.lede}>
+          Invited teams can evaluate a hosted workspace or run Pulse on their own
+          infrastructure. Scope, capacity, support and future pricing are reviewed
+          privately with each participant.
         </p>
-      </main>
+      </section>
 
-      <footer className={styles.footer}>
-        <Link href="/">Pulse</Link>
-        <span>Privacy-first operational signals.</span>
-      </footer>
-    </div>
+      <div className={`${shared.section} ${shared.panel}`}>
+        <table className={styles.comparison}>
+          <caption>Private-preview deployment options</caption>
+          <thead>
+            <tr>
+              <th scope="col">Deployment</th>
+              <th scope="col">
+                <DashboardIcon name="globe" />
+                Hosted
+              </th>
+              <th scope="col">
+                <DashboardIcon name="technology" />
+                Self-managed
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Workspace</th>
+              <td>Hosted Pulse environment</td>
+              <td>Docker on your infrastructure</td>
+            </tr>
+            <tr>
+              <th scope="row">Data</th>
+              <td>Hosted tracker and database</td>
+              <td>Your PostgreSQL database and backups</td>
+            </tr>
+            <tr>
+              <th scope="row">Reporting</th>
+              <td>Traffic, conversion, uptime and agent reports</td>
+              <td>Traffic, conversion, uptime and agent reports</td>
+            </tr>
+            <tr>
+              <th scope="row">Evaluation</th>
+              <td><Link className={shared.textLink} href="/demo">Access details <DashboardIcon name="arrow" /></Link></td>
+              <td><Link className={shared.textLink} href="/self-host">Requirements <DashboardIcon name="arrow" /></Link></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div className={shared.footerCallout}>
+        <p>Public registration and purchasing are closed during the private preview.</p>
+        <Link className={shared.textLink} href="/login">Invited? Sign in <DashboardIcon name="arrow" /></Link>
+      </div>
+    </PreviewPageFrame>
   );
 }

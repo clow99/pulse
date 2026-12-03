@@ -1,0 +1,120 @@
+.page {
+  --ink: #ecf4fb;
+  --muted: #a2b3c3;
+  --line: #2a3b4b;
+  --sky: #94d3f8;
+  min-height: calc(100svh - 64px);
+  color: var(--ink);
+  background: #0c121a;
+  font-family: 'Inter', 'Segoe UI', sans-serif;
+}
+.header {
+  min-height: 74px;
+  padding: 16px clamp(20px, 6vw, 90px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.header img { display: block; }
+.homeLink { display: inline-flex; align-items: center; gap: 11px; min-height: 40px; font-size: .87rem; color: var(--muted); }
+.homeLink:hover { color: var(--ink); }
+.layout {
+  max-width: 1376px;
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 74px);
+  display: grid;
+  grid-template-columns: minmax(315px, .9fr) minmax(0, 1.1fr);
+  gap: clamp(50px, 8vw, 120px);
+  align-items: center;
+}
+.account { width: 100%; max-width: 445px; justify-self: center; min-width: 0; }
+.account h1, .tour h2 {
+  font-weight: 540;
+  font-size: clamp(2.1rem, 3.7vw, 3.2rem);
+  letter-spacing: -.055em;
+  line-height: 1.08;
+}
+.description { color: var(--muted); line-height: 1.6; margin: 12px 0 28px; }
+.page :is(button, input) { font: inherit; }
+.page :is(button, a, input):focus-visible { outline: 2px solid var(--sky); outline-offset: 4px; }
+.google, .submit, .primaryLink {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: .94rem;
+  font-weight: 600;
+}
+.google { background: #172331; border-color: #3d5264; color: var(--ink); }
+.google:hover { background: #203143; }
+.submit, .primaryLink { color: #0c2231; background: var(--sky); }
+.submit:hover, .primaryLink:hover { background: #b7e3ff; }
+.account button:disabled { cursor: wait; opacity: .7; }
+.divider { display: flex; gap: 14px; align-items: center; font-size: .76rem; color: var(--muted); margin: 22px 0; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.form { display: grid; gap: 17px; }
+.field { display: grid; gap: 7px; }
+.field label { font-size: .875rem; font-weight: 550; }
+.inputWrap { position: relative; }
+.inputWrap input {
+  display: block;
+  color-scheme: dark;
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 13px;
+  border: 1px solid #415365;
+  border-radius: 6px;
+  background: #101a25;
+  color: var(--ink);
+}
+.inputWrap .password { padding-right: 64px; }
+.inputWrap input[aria-invalid='true'] { border-color: #ff9d9d; }
+.reveal {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  height: calc(100% - 8px);
+  padding: 0 10px;
+  background: transparent;
+  color: var(--sky);
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.account .reveal { font-size: .78rem; }
+.fieldError, .alert { color: #ffc1bd; font-size: .85rem; }
+.alert { background: #351f25; border: 1px solid #6d3e47; padding: 12px; margin-bottom: 18px; border-radius: 6px; }
+.submit { margin-top: 4px; }
+.footer, .notice { color: var(--muted); font-size: .88rem; line-height: 1.55; margin-top: 20px; }
+.notice { padding-top: 18px; border-top: 1px solid var(--line); font-size: .78rem; }
+.notice a, .footer a { text-underline-offset: 3px; color: var(--sky); text-decoration: underline; }
+.tour {
+  min-height: clamp(470px, 62vh, 690px);
+  height: 100%;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  background: linear-gradient(0deg, #09111cf2, #0b142000 72%),
+    url('/landing/hero-telemetry-desktop.webp') 73% center / cover, #141f2a;
+}
+.tourContent { max-width: 420px; padding: clamp(24px, 3.5vw, 52px); }
+.tour h2 { font-size: clamp(2.1rem, 3.2vw, 3.1rem); text-wrap: balance; }
+.tour p { line-height: 1.6; color: #b4c5d4; margin: 14px 0; }
+.tour a { color: var(--sky); font-size: .9rem; font-weight: 600; display: inline-flex; align-items: center; gap: 9px; min-height: 40px; }
+.tour a:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 780px) {
+  .layout { grid-template-columns: minmax(0, 1fr); max-width: 525px; gap: 32px; padding: 36px 22px; }
+  .header { min-height: 62px; }
+  .tour { min-height: 0; background-position: center, 70% 65%; }
+  .tourContent { padding: 22px; }
+  .tour h2 { font-size: 1.45rem; }
+  .tour p { font-size: .875rem; margin: 8px 0 4px; }
+}

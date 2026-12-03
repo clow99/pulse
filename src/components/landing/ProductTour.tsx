@@ -1,51 +1,17 @@
 'use client';
 
 import { useId, useRef, useState } from 'react';
-import Link from 'next/link';
 import { DEMO_SNAPSHOT, DEMO_VIEWS, type DemoView } from '@/lib/demo-data';
 import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
 import styles from './landing.module.css';
-import { PulseLogo } from '@/components/brand/PulseLogo';
 
 const views = {
-  overview: {
-    label: 'Overview',
-    icon: 'overview',
-    description: 'Your website, at a glance.',
-  },
-  acquisition: {
-    label: 'Acquisition',
-    icon: 'acquisition',
-    description: 'See where your audience comes from.',
-  },
-  uptime: {
-    label: 'Uptime',
-    icon: 'uptime',
-    description: 'Keep availability in the picture.',
-  },
+  overview: { label: 'Overview', icon: 'overview' },
+  acquisition: { label: 'Acquisition', icon: 'acquisition' },
+  uptime: { label: 'Uptime', icon: 'uptime' },
 };
 
-function Metric({
-  label,
-  value,
-  detail,
-  positive = false,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  positive?: boolean;
-}) {
-  return (
-    <div className={styles.previewMetric}>
-      <span>{label}</span>
-      <strong>{value}</strong>
-      <small className={positive ? styles.metricPositive : undefined}>
-        {detail}
-      </small>
-    </div>
-  );
-}
+const format = (value: number) => value.toLocaleString('en-US');
 
 export function ProductTour() {
   const id = useId();
@@ -54,14 +20,18 @@ export function ProductTour() {
 
   return (
     <section
-      className={styles.tourSection}
+      id="product"
+      className={styles.previewFrame}
       aria-label="Interactive product preview"
+      tabIndex={-1}
     >
-      <div
-        className={styles.tourTabs}
-        role="tablist"
-        aria-label="Explore Pulse reports"
-      >
+      <div className={styles.previewChrome}>
+        <span>
+          <DashboardIcon name="globe" width={15} height={15} /> {DEMO_SNAPSHOT.site.domain}
+        </span>
+        <span className={styles.sampleLabel}>Sample data</span>
+      </div>
+      <div className={styles.tourTabs} role="tablist" aria-label="Explore Pulse reports">
         {DEMO_VIEWS.map((key, index) => (
           <button
             key={key}
@@ -71,15 +41,13 @@ export function ProductTour() {
             id={`${id}-${key}-tab`}
             role="tab"
             type="button"
-            className={styles.tourTab}
             aria-selected={view === key}
             aria-controls={`${id}-${key}-panel`}
             tabIndex={view === key ? 0 : -1}
             onClick={() => setView(key)}
             onKeyDown={(event) => {
-              let next = index;
-              if (event.key === 'ArrowRight')
-                next = (index + 1) % DEMO_VIEWS.length;
+              let next: number;
+              if (event.key === 'ArrowRight') next = (index + 1) % DEMO_VIEWS.length;
               else if (event.key === 'ArrowLeft')
                 next = (index - 1 + DEMO_VIEWS.length) % DEMO_VIEWS.length;
               else if (event.key === 'Home') next = 0;
@@ -90,314 +58,270 @@ export function ProductTour() {
               tabs.current[next]?.focus();
             }}
           >
-            <DashboardIcon name={views[key].icon} />
+            <DashboardIcon name={views[key].icon} width={15} height={15} />
             {views[key].label}
           </button>
         ))}
       </div>
-      <div className={styles.previewFrame}>
-        <div className={styles.previewChrome}>
-          <span className={styles.windowDots} aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span>demo.example / {view}</span>
-          <span>
-            <i />
-            Illustrative product preview
-          </span>
+      {DEMO_VIEWS.map((key) => (
+        <div
+          key={key}
+          id={`${id}-${key}-panel`}
+          role="tabpanel"
+          aria-labelledby={`${id}-${key}-tab`}
+          hidden={view !== key}
+          className={styles.previewContent}
+          tabIndex={0}
+        >
+          {key === 'overview' && <TrafficPreview />}
+          {key === 'acquisition' && <AcquisitionPreview />}
+          {key === 'uptime' && <UptimePreview />}
         </div>
-        <div className={styles.previewApp}>
-          <div className={styles.previewSidebar} aria-hidden="true">
-            <div className={styles.previewBrand}>
-              <PulseLogo width={88} decorative />
-            </div>
-            <div className={styles.previewSite}>
-              <strong>Demo Site</strong>
-              <small>demo.example</small>
-            </div>
-            <p className={styles.previewNavLabel}>Workspace</p>
-            {DEMO_VIEWS.map((key) => (
-              <span
-                className={`${styles.previewNav} ${view === key ? styles.active : ''}`}
-                key={key}
-              >
-                <DashboardIcon name={views[key].icon} width={15} height={15} />
-                {views[key].label}
-              </span>
-            ))}
-            <p className={styles.previewNavLabel}>Your perspective</p>
-            <span className={styles.previewNav}>
-              <DashboardIcon name="events" width={15} height={15} />
-              Events
-            </span>
-            <span className={styles.previewNav}>
-              <DashboardIcon name="funnels" width={15} height={15} />
-              Funnels
-            </span>
-            <span className={styles.previewNav}>
-              <DashboardIcon name="insights" width={15} height={15} />
-              Insights
-            </span>
-          </div>
-          {DEMO_VIEWS.map((key) => (
-            <div
-              key={key}
-              id={`${id}-${key}-panel`}
-              role="tabpanel"
-              aria-labelledby={`${id}-${key}-tab`}
-              hidden={view !== key}
-              className={styles.previewContent}
-              tabIndex={0}
-            >
-              <div className={styles.previewHeading}>
-                <div>
-                  <h2>
-                    {views[key].label}
-                    <span style={{ color: '#79c8f5' }}>.</span>
-                  </h2>
-                  <p>{views[key].description}</p>
-                </div>
-                <span className={styles.previewPeriod}>
-                  {DEMO_SNAPSHOT.period}
-                </span>
-              </div>
-              {key === 'overview' && <OverviewPreview />}
-              {key === 'acquisition' && <AcquisitionPreview />}
-              {key === 'uptime' && <UptimePreview />}
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className={styles.previewCaption}>
-        <span>
-          Explore the reports above. All numbers are fixed, synthetic examples.
-        </span>
-        <Link href="/demo">
-          Private-preview access details
-          <DashboardIcon name="arrow" width={14} height={14} />
-        </Link>
-      </div>
+      ))}
     </section>
   );
 }
 
-function OverviewPreview() {
+function ReportHeader({ title }: { title: string }) {
   return (
-    <>
-      <div className={styles.previewMetrics}>
-        {DEMO_SNAPSHOT.overview.metrics.map((metric) => (
-          <Metric
-            key={metric.label}
-            label={metric.label}
-            value={metric.value}
-            detail={
-              'change' in metric
-                ? `${metric.direction === 'down' ? '↓' : '↑'} ${metric.change} vs. prior period`
-                : metric.detail
-            }
-            positive={'change' in metric}
-          />
-        ))}
-      </div>
-      <div className={styles.previewLower}>
-        <TrafficPreview />
-        <aside className={`${styles.previewPanel} ${styles.previewInsight}`}>
-          <DashboardIcon name="insights" width={25} height={25} />
-          <span>In this example</span>
-          <h3>{DEMO_SNAPSHOT.overview.insight.title}</h3>
-          <p>{DEMO_SNAPSHOT.overview.insight.body}</p>
-        </aside>
-      </div>
-    </>
+    <div className={styles.reportHeader}>
+      <h2>{title}</h2>
+      <span>{DEMO_SNAPSHOT.period}</span>
+    </div>
   );
 }
+
+function Metric({ label, value, detail }: { label: string; value: string; detail?: string }) {
+  return (
+    <div className={styles.reportMetric}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+      {detail && <dd className={styles.metricDetail}>{detail}</dd>}
+    </div>
+  );
+}
+
+const series = ['visitors', 'pageviews'] as const;
 
 function TrafficPreview() {
   const id = useId();
   const [visible, setVisible] = useState({ visitors: true, pageviews: true });
-  const series = ['visitors', 'pageviews'] as const;
+  const [activeDay, setActiveDay] = useState<number | null>(null);
   const data = DEMO_SNAPSHOT.overview.traffic;
+  const active = activeDay === null ? undefined : data[activeDay];
   const max =
     Math.ceil(
       Math.max(
-        ...data.flatMap((point) =>
-          series.filter((key) => visible[key]).map((key) => point[key]),
-        ),
+        ...data.flatMap((point) => series.filter((key) => visible[key]).map((key) => point[key])),
       ) / 1000,
     ) * 1000;
+  const getX = (index: number) => 1 + (index * 518) / (data.length - 1);
+  const getY = (value: number) => 116 - (value / max) * 110;
   const points = (key: (typeof series)[number]) =>
-    data
-      .map(
-        (point, index) =>
-          `${40 + index * (585 / (data.length - 1))},${155 - (point[key] / max) * 140}`,
-      )
-      .join(' ');
+    data.map((point, index) => `${getX(index)},${getY(point[key])}`).join(' ');
 
   return (
-    <section className={styles.previewPanel} aria-label="Traffic example">
-      <div className={styles.chartHeader}>
-        <h3>Traffic over time</h3>
-        <div
-          className={styles.chartControls}
-          role="group"
-          aria-label="Chart series"
-        >
-          {series.map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-label={`Show ${key}`}
-              aria-pressed={visible[key]}
-              disabled={visible[key] && !visible[series.find((item) => item !== key)!]}
-              title={visible[key] && !visible[series.find((item) => item !== key)!] ? 'Keep at least one series visible' : undefined}
-              onClick={() =>
-                setVisible((current) =>
-                  current[key] && !current[series.find((item) => item !== key)!]
-                    ? current
-                    : { ...current, [key]: !current[key] },
-                )
-              }
-            >
-              <i />
-              {key === 'visitors' ? 'Visitors' : 'Pageviews'}
-            </button>
-          ))}
+    <>
+      <ReportHeader title="Traffic overview" />
+      <div className={styles.featuredMetric}>
+        <strong>{DEMO_SNAPSHOT.overview.metrics[0].value}</strong>
+        <span className={styles.change} aria-label="Up 18.6 percent versus prior period">
+          ↗ 18.6%
+        </span>
+      </div>
+      <p className={styles.metricCaption}>Unique visitors</p>
+      <figure className={styles.trafficFigure}>
+        <div className={styles.chartHeader}>
+          <div className={styles.chartControls} role="group" aria-label="Chart series">
+            {series.map((key) => {
+              const other = key === 'visitors' ? 'pageviews' : 'visitors';
+              return (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={visible[key]}
+                  aria-label={`Show ${key}`}
+                  disabled={visible[key] && !visible[other]}
+                  onClick={() => setVisible({ ...visible, [key]: !visible[key] })}
+                >
+                  <i aria-hidden="true" />
+                  {key === 'visitors' ? 'Visitors' : 'Pageviews'}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
-      <svg
-        className={styles.miniChart}
-        viewBox="0 0 640 170"
-        preserveAspectRatio="none"
-        role="img"
-        aria-labelledby={`${id}-title`}
-      >
-        <title id={`${id}-title`}>
-          {`${series.filter((key) => visible[key]).join(' and ')} from July 1 to July 14, 2026. Synthetic data.`}
-        </title>
-        <defs>
-          <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#51b8ef" stopOpacity=".22" />
-            <stop offset="1" stopColor="#51b8ef" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {[0, 0.5, 1].map((value) => (
-          <g key={value}>
-            <line
-              x1="40"
-              x2="625"
-              y1={155 - value * 140}
-              y2={155 - value * 140}
-              stroke="#2a3b50"
-              strokeDasharray="3 5"
+        <div className={styles.chartBody}>
+          <div className={styles.chartScale} aria-hidden="true">
+            {[max, max / 2, 0].map((value) => (
+              <span key={value}>{format(value)}</span>
+            ))}
+          </div>
+          <div className={styles.chartPlot}>
+            <svg
+              className={styles.trafficChart}
+              viewBox="0 0 520 120"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label="Daily visitors and pageviews for July 1–14, 2026. Explore a day with the chart slider."
+            >
+              <defs>
+                <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#82cef9" stopOpacity=".42" />
+                  <stop offset="1" stopColor="#82cef9" stopOpacity=".02" />
+                </linearGradient>
+              </defs>
+              {[6, 61, 116].map((y) => (
+                <line
+                  key={y}
+                  x1="0"
+                  x2="520"
+                  y1={y}
+                  y2={y}
+                  stroke="#344556"
+                  strokeDasharray="2 5"
+                />
+              ))}
+              {visible.pageviews && (
+                <polygon
+                  points={`1,116 ${points('pageviews')} 519,116`}
+                  fill={`url(#${id}-fill)`}
+                />
+              )}
+              {series
+                .filter((key) => visible[key])
+                .map((key) => (
+                  <polyline
+                    key={key}
+                    points={points(key)}
+                    fill="none"
+                    stroke={key === 'visitors' ? '#85dbb9' : '#83d1ff'}
+                    strokeWidth="2.35"
+                    vectorEffect="non-scaling-stroke"
+                    strokeLinejoin="round"
+                  />
+                ))}
+              {activeDay !== null && active && (
+                <g>
+                  <line
+                    x1={getX(activeDay)}
+                    x2={getX(activeDay)}
+                    y1="0"
+                    y2="116"
+                    stroke="#afc7da"
+                    strokeDasharray="3 3"
+                  />
+                  {series
+                    .filter((key) => visible[key])
+                    .map((key) => (
+                      <circle
+                        key={key}
+                        cx={getX(activeDay)}
+                        cy={getY(active[key])}
+                        r="3"
+                        fill={key === 'visitors' ? '#85dbb9' : '#83d1ff'}
+                      />
+                    ))}
+                </g>
+              )}
+            </svg>
+            <input
+              type="range"
+              min={0}
+              max={data.length - 1}
+              value={activeDay ?? data.length - 1}
+              aria-label="Explore daily traffic"
+              aria-valuetext={
+                active
+                  ? `${active.label}, ${format(active.visitors)} visitors and ${format(active.pageviews)} pageviews`
+                  : 'July 14'
+              }
+              onChange={(event) => setActiveDay(Number(event.target.value))}
+              onFocus={() => setActiveDay((day) => day ?? data.length - 1)}
+              onBlur={() => setActiveDay(null)}
+              onPointerMove={(event) => {
+                if (event.pointerType !== 'mouse') return;
+                const { left, width } = event.currentTarget.getBoundingClientRect();
+                setActiveDay(
+                  Math.min(
+                    data.length - 1,
+                    Math.max(0, Math.round(((event.clientX - left) / width) * (data.length - 1))),
+                  ),
+                );
+              }}
+              onPointerLeave={(event) => {
+                if (document.activeElement !== event.currentTarget) setActiveDay(null);
+              }}
             />
-            <text x="0" y={159 - value * 140} fill="#829dbb" fontSize="11">
-              {Math.round(value * max).toLocaleString('en-US')}
-            </text>
-          </g>
+          </div>
+        </div>
+        <figcaption className={styles.chartTicks}>
+          {active ? (
+            <span>
+              {active.label} · {format(active.visitors)} visitors · {format(active.pageviews)}{' '}
+              pageviews
+            </span>
+          ) : (
+            <>
+              <span>Jul 1</span>
+              <span>Jul 7</span>
+              <span>Jul 14</span>
+            </>
+          )}
+        </figcaption>
+      </figure>
+      <dl className={styles.reportMetrics}>
+        {DEMO_SNAPSHOT.overview.metrics.slice(1).map((metric) => (
+          <Metric key={metric.label} label={metric.label} value={metric.value} />
         ))}
-        {visible.pageviews && (
-          <polygon
-            points={`40,155 ${points('pageviews')} 625,155`}
-            fill={`url(#${id}-fill)`}
-          />
-        )}
-        {series
-          .filter((key) => visible[key])
-          .map((key) => (
-            <polyline
-              key={key}
-              points={points(key)}
-              fill="none"
-              stroke={key === 'visitors' ? '#61cba0' : '#61c1f5'}
-              strokeWidth="2"
-              vectorEffect="non-scaling-stroke"
-              strokeLinejoin="round"
-            />
-          ))}
-      </svg>
-      <div className={styles.chartTicks} aria-hidden="true">
-        <span>Jul 1</span>
-        <span>Jul 4</span>
-        <span>Jul 7</span>
-        <span>Jul 10</span>
-        <span>Jul 14</span>
-      </div>
-    </section>
+      </dl>
+      <p className={styles.reportNote}>
+        <DashboardIcon name="insights" width={16} height={16} />
+        {DEMO_SNAPSHOT.overview.insight.title}.
+      </p>
+    </>
   );
 }
 
 function AcquisitionPreview() {
-  const aiSources = DEMO_SNAPSHOT.acquisition.aiSources;
-  const aiVisitors = aiSources.reduce(
-    (sum, source) => sum + source.visitors,
-    0,
-  );
-  const conversions = aiSources.reduce(
-    (sum, source) => sum + source.conversions,
-    0,
-  );
+  const { aiSources, sources } = DEMO_SNAPSHOT.acquisition;
+  const aiVisitors = aiSources.reduce((sum, source) => sum + source.visitors, 0);
+  const conversions = aiSources.reduce((sum, source) => sum + source.conversions, 0);
   const revenue = aiSources.reduce((sum, source) => sum + source.revenue, 0);
   return (
     <>
-      <div className={styles.previewMetrics}>
-        <Metric
-          label="Visitors"
-          value={DEMO_SNAPSHOT.acquisition.totalVisitors.toLocaleString(
-            'en-US',
-          )}
-          detail="Across all channels"
-        />
-        <Metric
-          label="AI referrals"
-          value={aiVisitors.toLocaleString('en-US')}
-          detail="From AI assistants"
-        />
-        <Metric
-          label="AI conversions"
-          value={String(conversions)}
-          detail="Attributed goal completions"
-        />
-        <Metric
-          label="AI revenue"
-          value={`$${revenue.toLocaleString('en-US')}`}
-          detail="USD · synthetic example"
-        />
+      <ReportHeader title="Acquisition" />
+      <div className={styles.featuredMetric}>
+        <strong>{format(aiVisitors)}</strong>
       </div>
-      <div className={styles.previewLower}>
-        <section
-          className={styles.previewPanel}
-          aria-label="Acquisition source example"
-        >
-          <h3>Where your audience comes from</h3>
-          <div className={styles.sourceRows}>
-            {DEMO_SNAPSHOT.acquisition.sources.map((source) => (
-              <div className={styles.sourceRow} key={source.label}>
-                <span>{source.label}</span>
-                <div className={styles.sourceTrack} aria-hidden="true">
-                  <i style={{ width: `${source.percentage}%` }} />
-                </div>
-                <b>{source.percentage.toFixed(1)}%</b>
-              </div>
-            ))}
-          </div>
-        </section>
-        <aside className={`${styles.previewPanel} ${styles.previewInsight}`}>
-          <span>AI assistants</span>
-          <h3>A new kind of referral.</h3>
-          {aiSources.map((source) => (
-            <div
-              className={styles.aiSource}
-              key={source.label}
-              style={{ width: '100%' }}
-            >
-              <span>{source.label}</span>
-              <strong>{source.visitors}</strong>
+      <p className={styles.metricCaption}>Visitors from AI assistants</p>
+      <div className={styles.sourceRows} aria-label="Visitor share by channel">
+        {sources.map((source) => (
+          <div className={styles.sourceRow} key={source.label}>
+            <span>{source.label}</span>
+            <div className={styles.sourceTrack} aria-hidden="true">
+              <i style={{ width: `${(source.visitors / sources[0].visitors) * 100}%` }} />
             </div>
-          ))}
-        </aside>
+            <b>{source.percentage.toFixed(1)}%</b>
+          </div>
+        ))}
       </div>
+      <dl className={styles.reportMetrics}>
+        <Metric label="Total visitors" value={format(DEMO_SNAPSHOT.acquisition.totalVisitors)} />
+        <Metric label="AI conversions" value={String(conversions)} />
+        <Metric label="AI revenue" value={`$${format(revenue)}`} />
+      </dl>
+      <details className={styles.reportDetails}>
+        <summary>View AI referral sources</summary>
+        <ul>
+          {aiSources.map((source) => (
+            <li key={source.label}>
+              <span>{source.label}</span>
+              <b>{format(source.visitors)} visitors</b>
+            </li>
+          ))}
+        </ul>
+      </details>
     </>
   );
 }
@@ -406,82 +330,55 @@ function UptimePreview() {
   const uptime = DEMO_SNAPSHOT.uptime;
   return (
     <>
-      <div className={styles.previewMetrics}>
-        <Metric
-          label="Uptime"
-          value={`${uptime.uptimePercentage}%`}
-          detail="Across the example period"
-        />
-        <Metric
-          label="Avg. response"
-          value={`${uptime.averageResponseTime}ms`}
-          detail="HTTP response time"
-        />
-        <Metric
-          label="Checks"
-          value={uptime.totalChecks.toLocaleString('en-US')}
-          detail="Every five minutes"
-        />
-        <Metric
-          label="Status"
-          value="Up"
-          detail="Operational at snapshot"
-          positive
-        />
+      <ReportHeader title="Site availability" />
+      <div className={styles.featuredMetric}>
+        <strong>{uptime.uptimePercentage}%</strong>
       </div>
-      <div className={styles.previewLower}>
-        <section
-          className={styles.previewPanel}
-          aria-label="Availability example"
-        >
-          <div className={styles.chartHeader}>
-            <h3>Availability history</h3>
-            <span className={styles.uptimeStatus}>
-              <i />
-              {uptime.status} at snapshot
-            </span>
-          </div>
-          <div
-            className={styles.uptimeTimeline}
-            aria-label="Daily availability for the synthetic fourteen-day period"
-          >
-            {uptime.timeline.map((day) => (
-              <div
-                key={day.label}
-                data-incident={day.uptime < 100}
-                title={`${day.label}: ${day.uptime}% uptime`}
-                aria-label={`${day.label}: ${day.uptime}% uptime`}
-                role="img"
-              />
-            ))}
-          </div>
-          <div className={styles.chartTicks}>
-            <span>Jul 1</span>
-            <span>Jul 7</span>
-            <span>Jul 14</span>
-          </div>
-          <p>
-            14 days of checks, with a short interruption on July 8. Example
-            data, not a live service status.
-          </p>
-        </section>
-        <aside className={`${styles.previewPanel} ${styles.previewInsight}`}>
-          <span>At the snapshot</span>
-          <h3>Recent checks</h3>
-          {uptime.recentChecks.slice(0, 4).map((check) => (
-            <div
-              className={styles.checkRow}
-              key={check.checkedAt}
-              style={{ width: '100%' }}
-            >
-              <span>{check.checkedAt}</span>
-              <span>
-                {check.responseTime}ms · {check.statusCode}
-              </span>
-            </div>
+      <p className={styles.metricCaption}>Uptime over this period</p>
+      <figure className={styles.uptimeFigure}>
+        <figcaption>Daily availability</figcaption>
+        <div className={styles.uptimeTimeline} aria-hidden="true">
+          {uptime.timeline.map((day) => (
+            <i
+              key={day.label}
+              data-incident={day.uptime < 100}
+              title={`${day.label}: ${day.uptime}% uptime`}
+            />
           ))}
-        </aside>
-      </div>
+        </div>
+        <div className={styles.chartTicks}>
+          <span>Jul 1</span>
+          <span>Jul 7</span>
+          <span>Jul 14</span>
+        </div>
+        {uptime.timeline.filter((day) => day.uptime < 100).map((day) => (
+          <details key={day.label} className={styles.incidentDetail}>
+            <summary>{day.label} · Interrupted service</summary>
+            <dl className={styles.incidentMetrics}>
+              <div><dt>Availability</dt><dd>{day.uptime}%</dd></div>
+              <div><dt>Response time</dt><dd>{day.responseTime} ms</dd></div>
+            </dl>
+          </details>
+        ))}
+      </figure>
+      <dl className={styles.reportMetrics}>
+        <Metric label="Avg. response" value={`${uptime.averageResponseTime} ms`} />
+        <Metric label="Checks" value={format(uptime.totalChecks)} />
+        <Metric label="At snapshot" value="Online" />
+      </dl>
+      <details className={styles.reportDetails}>
+        <summary>View recent checks</summary>
+        <ul>
+          {uptime.recentChecks.map((check) => (
+            <li key={check.checkedAt}>
+              <span>{check.checkedAt}</span>
+              <b>
+                {check.responseTime} ms · HTTP {check.statusCode}
+              </b>
+            </li>
+          ))}
+        </ul>
+      </details>
     </>
   );
 }
