@@ -1,3 +1,4 @@
+import { formatAmount, revenueByCurrency } from './revenue';
 import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { getAIProviderConfig, resolveAIProvider, streamChatCompletion } from './ai-providers';
@@ -90,10 +91,10 @@ async function projectEvidence(projectId: string, periodStart: Date, periodEnd: 
       distinctVisits(siteId, periodStart, periodEnd),
       distinctVisits(siteId, previousStart, periodStart),
       prisma.event.count({ where: { siteId, timestamp: { gte: periodStart, lt: periodEnd } } }),
-      prisma.event.aggregate({ where: { siteId, revenueValue: { not: null }, timestamp: { gte: periodStart, lt: periodEnd } }, _sum: { revenueValue: true } }),
+      prisma.event.groupBy({ by: ['revenueCurrency'], where: { siteId, revenueValue: { not: null }, timestamp: { gte: periodStart, lt: periodEnd } }, _sum: { revenueValue: true } }),
       prisma.webVital.findMany({ where: { siteId, timestamp: { gte: periodStart, lt: periodEnd } }, select: { name: true, value: true, rating: true } }),
     ]);
-    return { pageviews, previousPageviews, visitors, previousVisitors, events, revenue: Number(revenue._sum.revenueValue ?? 0), vitals };
+    return { pageviews, previousPageviews, visitors, previousVisitors, events, revenue: revenue.map((row) => ({ currency: row.revenueCurrency, amount: Number(row._sum.revenueValue ?? 0) })), vitals };
   }));
   const deployments = await prisma.deployment.findMany({
     where: { projectId, deployedAt: { gte: periodStart, lt: periodEnd } },
@@ -111,7 +112,7 @@ async function projectEvidence(projectId: string, periodStart: Date, periodEnd: 
     visitors: perSite.reduce((sum, site) => sum + site.visitors, 0),
     previousVisitors: perSite.reduce((sum, site) => sum + site.previousVisitors, 0),
     events: perSite.reduce((sum, site) => sum + site.events, 0),
-    revenue: perSite.reduce((sum, site) => sum + site.revenue, 0),
+    revenue: revenueByCurrency(perSite.flatMap((site) => site.revenue)),
     lcpP75: lcp.length ? percentile(lcp, 75) : null,
     poorVitals,
     monitorCount: monitorRows.length,
@@ -133,11 +134,11 @@ function templateSummary(localDate: string, projects: Array<NonNullable<Awaited<
     visitors: acc.visitors + project.visitors,
     previousVisitors: acc.previousVisitors + project.previousVisitors,
     events: acc.events + project.events,
-    revenue: acc.revenue + project.revenue,
     incidents: acc.incidents + project.openIncidents,
     failing: acc.failing + project.failingMonitors,
     deployments: acc.deployments + project.deployments.length,
-  }), { pageviews: 0, previousPageviews: 0, visitors: 0, previousVisitors: 0, events: 0, revenue: 0, incidents: 0, failing: 0, deployments: 0 });
+  }), { pageviews: 0, previousPageviews: 0, visitors: 0, previousVisitors: 0, events: 0, incidents: 0, failing: 0, deployments: 0 });
+  const revenue = revenueByCurrency(projects.flatMap((project) => project.revenue));
   const actions = [];
   if (totals.incidents || totals.failing) actions.push('Investigate active monitor failures and open incidents.');
   if (percentChange(totals.pageviews, totals.previousPageviews) <= -20) actions.push('Review acquisition sources and recent deployments behind the traffic decline.');
@@ -147,7 +148,7 @@ function templateSummary(localDate: string, projects: Array<NonNullable<Awaited<
     '',
     `- ${totals.visitors} visitors (${percentChange(totals.visitors, totals.previousVisitors)}% vs prior day)`,
     `- ${totals.pageviews} pageviews (${percentChange(totals.pageviews, totals.previousPageviews)}% vs prior day)`,
-    `- ${totals.events} tracked events and ${totals.revenue.toFixed(2)} revenue`,
+    `- ${totals.events} tracked events · ${revenue.map((row) => formatAmount(row.currency, row.amount)).join(', ') || 'No tracked'} revenue`,
     `- ${totals.failing} failing monitors, ${totals.incidents} open incidents, ${totals.deployments} deployments`,
     '',
     '## Recommended next action',

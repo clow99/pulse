@@ -5,7 +5,7 @@ Privacy-first, self-hosted web analytics. Track pageviews, custom events, and up
 ## Features
 
 - **Multi-site analytics** — manage multiple websites under one organization with role-based access (owner / admin / viewer)
-- **Pageview & event tracking** — lightweight script (`t.js`) that supports SPAs, `sendBeacon`, and works cross-origin
+- **Pageview & event tracking** — lightweight script (`t.js`) that supports SPAs and cross-origin delivery using credential-free keepalive requests
 - **Dashboard** — overview, pages, events, acquisition, and technology breakdowns with interactive charts
 - **Goals, funnels & revenue** — conversion tracking, funnel drop-off, and ecommerce revenue attribution
 - **Uptime monitoring** — periodic HTTP health checks with incidents, alerts, and public status pages
@@ -30,13 +30,13 @@ Privacy-first, self-hosted web analytics. Track pageviews, custom events, and up
 | Auth      | NextAuth v5 (JWT sessions)                      |
 | Database  | PostgreSQL via Prisma 6                          |
 | AI        | OpenAI-compatible SDK, Anthropic Messages API, MCP |
-| Runtime   | Node 20                                         |
+| Runtime   | Node 24                                         |
 
 ## Getting Started
 
 ### Prerequisites
 
-- **Node.js 20+**
+- **Node.js 24** (tested runtime)
 - **PostgreSQL** instance
 
 ### 1. Install dependencies
@@ -191,6 +191,14 @@ Deliver due scheduled reports with a cron job or hosted scheduler:
 curl -X POST https://your-pulse-host/api/scheduled-reports/run \
   -H "Authorization: Bearer $SCHEDULED_REPORT_SECRET"
 ```
+
+The scheduler claims each due occurrence before sending and advances the next run time. Overlapping workers skip a claimed occurrence. A webhook that returns HTTP 429 or 503 gets one retry with the same idempotency key. Email failures, timeouts and interrupted workers can leave that occurrence undelivered. Check the runner’s per-report results for failures.
+
+## Report sharing and downloads
+
+Select at least one section for a share link or schedule. An existing empty link displays no reports. Shared links default to a rolling 30-day period. The export screen also supports custom dates, and page exports include all matching paths. Insights show the currently active items.
+
+Revenue summaries provide a `byCurrency` array with amounts, orders and averages. When multiple currencies are present, aggregate monetary fields are `null`. Uptime reports use `null` for average latency if no timings were recorded. A historical status reflects the latest check within the selected interval.
 
 Export report bundles as JSON or CSV:
 

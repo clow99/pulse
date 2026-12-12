@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { siteMonitors, siteServiceSelect } from '@/lib/site-monitors';
 import { createSiteSchema } from '@/lib/validation';
 
 interface RouteContext {
@@ -81,7 +82,7 @@ export async function PUT(request: Request, context: RouteContext) {
   }
 }
 
-export async function DELETE(_request: Request, context: RouteContext) {
+export async function DELETE(request: Request, context: RouteContext) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
@@ -111,7 +112,24 @@ export async function DELETE(_request: Request, context: RouteContext) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    await prisma.site.delete({ where: { id } });
+    const pauseId = new URL(request.url).searchParams.get('pauseMonitor');
+    const deleted = await prisma.$transaction(async (tx) => {
+      if (pauseId) {
+        const current = await tx.site.findUnique({
+          where: { id }, include: { service: { select: siteServiceSelect } },
+        });
+        if (!current?.serviceId || current.orgId !== site.orgId ||
+            !siteMonitors(current).some((m) => m.id === pauseId && m.managed)) return false;
+        const paused = await tx.monitor.updateMany({
+          where: { id: pauseId, serviceId: current.serviceId, enabled: true },
+          data: { enabled: false, nextRunAt: null },
+        });
+        if (!paused.count) return false;
+      }
+      await tx.site.delete({ where: { id, orgId: site.orgId } });
+      return true;
+    });
+    if (!deleted) return NextResponse.json({ error: 'Monitoring changed. Reload the site list and try again.' }, { status: 409 });
 
     return NextResponse.json({ success: true });
   } catch {

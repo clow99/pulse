@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { DEFAULT_SHARED_REPORTS, normalizeProductReport } from '@/lib/report-catalog';
+import { reportSelection } from '@/lib/report-catalog';
 import { prisma } from '@/lib/prisma';
-import type { ReportKind } from '@/lib/reports';
 import { verifyOrgAccess } from '@/lib/site-access';
 import { z } from 'zod';
 
@@ -10,7 +9,7 @@ const scheduledReportSchema = z.object({
   orgId: z.string().uuid(),
   siteId: z.string().uuid(),
   name: z.string().min(2).max(120),
-  reports: z.array(z.string()).optional(),
+  reports: reportSelection,
   frequency: z.enum(['daily', 'weekly', 'monthly']).optional().default('weekly'),
   channelType: z.enum(['email', 'webhook']),
   target: z.string().min(3).max(500),
@@ -82,9 +81,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Site does not belong to this organization' }, { status: 400 });
     }
 
-    const reports = parsed.data.reports
-      ?.map(normalizeProductReport)
-      .filter((report): report is ReportKind => Boolean(report)) ?? [...DEFAULT_SHARED_REPORTS];
+    const reports = parsed.data.reports;
 
     const report = await prisma.scheduledReport.create({
       data: {

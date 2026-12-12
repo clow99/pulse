@@ -1,9 +1,8 @@
 import { randomBytes } from 'crypto';
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { DEFAULT_SHARED_REPORTS, normalizeProductReport } from '@/lib/report-catalog';
+import { reportSelection } from '@/lib/report-catalog';
 import { prisma } from '@/lib/prisma';
-import type { ReportKind } from '@/lib/reports';
 import { verifyOrgAccess } from '@/lib/site-access';
 import { z } from 'zod';
 
@@ -11,7 +10,7 @@ const createShareLinkSchema = z.object({
   orgId: z.string().uuid(),
   siteId: z.string().uuid(),
   name: z.string().min(2).max(120),
-  reports: z.array(z.string()).optional(),
+  reports: reportSelection,
   expiresAt: z.string().datetime().nullable().optional(),
 });
 
@@ -68,6 +67,9 @@ export async function POST(request: Request) {
     }
 
     const { orgId, siteId, name, expiresAt } = parsed.data;
+    if (expiresAt && new Date(expiresAt) <= new Date()) {
+      return NextResponse.json({ error: 'Choose an expiry in the future.' }, { status: 400 });
+    }
     const access = await verifyOrgAccess(session.user.id, orgId, ['owner', 'admin']);
     if (!access) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -78,9 +80,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Site does not belong to this organization' }, { status: 400 });
     }
 
-    const reports = parsed.data.reports
-      ?.map(normalizeProductReport)
-      .filter((report): report is ReportKind => Boolean(report)) ?? [...DEFAULT_SHARED_REPORTS];
+    const reports = parsed.data.reports;
 
     const link = await prisma.shareLink.create({
       data: {

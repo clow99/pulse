@@ -10,6 +10,11 @@ const protectedPaths = [
   '/events',
   '/acquisition',
   '/technology',
+  '/uptime',
+  '/performance',
+  '/insights',
+  '/revenue',
+  '/funnels',
   '/settings',
   '/onboarding',
 ];
@@ -30,10 +35,12 @@ export default async function proxy(req: NextRequest) {
   });
   const isAuthenticated = !!token;
 
-  const isProtected = protectedPaths.some((p) => pathname.startsWith(p));
+  const isProtected = protectedPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   if (isProtected && !isAuthenticated) {
     const loginUrl = new URL('/login', req.nextUrl.origin);
-    loginUrl.searchParams.set('callbackUrl', pathname);
+    const params = new URLSearchParams(req.nextUrl.search);
+    params.delete('_rsc');
+    loginUrl.searchParams.set('callbackUrl', params.size ? `${pathname}?${params}` : pathname);
     return NextResponse.redirect(loginUrl);
   }
 

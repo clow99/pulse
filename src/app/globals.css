@@ -430,16 +430,33 @@ a {
   padding: 1rem;
 }
 
-.pulse-public-json {
-  max-height: 22rem;
-  overflow: auto;
-  padding: 0.75rem;
-  border: 1px solid var(--pulse-border);
-  border-radius: 8px;
-  background: var(--pulse-bg-primary);
-  color: var(--pulse-text-secondary);
-  font-size: 0.75rem;
+.pulse-shared-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  align-items: start;
 }
+.pulse-shared-card, .pulse-public-hero, .pulse-public-metric-grid strong { overflow-wrap: anywhere; }
+.pulse-shared-card { min-width: 0; padding: clamp(14px, 2.5vw, 24px); }
+.pulse-shared-card > * + * { margin-top: 1rem; }
+.pulse-shared-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.85rem; }
+.pulse-shared-table th, .pulse-shared-table td {
+  text-align: right;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--pulse-border);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.pulse-shared-table th:first-child { width: 46%; text-align: left; padding-right: 0.5rem; }
+.pulse-shared-table thead { color: var(--pulse-text-secondary); font-size: 0.75rem; }
+.pulse-share-bar { display: block; height: 4px; background: var(--pulse-accent); border-radius: 2px; margin-top: 6px; }
+.pulse-revenue-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.pulse-revenue-summary span { font-size: 0.8rem; color: var(--pulse-text-secondary); }
+.pulse-revenue-summary strong { display: block; margin-top: 0.35rem; font-size: 1.3rem; overflow-wrap: anywhere; }
+.pulse-bundle-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+.pulse-bundle-actions label { display: grid; gap: 0.35rem; font-size: 0.8rem; min-width: 0; }
+.pulse-bundle-actions input { max-width: 100%; }
+.pulse-share-preview { margin: 1.5rem 0; }
+.pulse-share-preview > h2 { margin-bottom: 0.5rem; overflow-wrap: anywhere; }
+.pulse-share-preview > p { margin-bottom: 1rem; }
 
 .pulse-onboarding-personas,
 .pulse-onboarding-checklist,

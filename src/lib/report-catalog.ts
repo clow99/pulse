@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { ReportKind } from './reports';
 
 export const PRODUCT_REPORTS = [
@@ -14,6 +15,12 @@ export const PRODUCT_REPORTS = [
   'uptime_summary',
 ] as const satisfies readonly ReportKind[];
 
+export const REPORT_LABELS: Record<ReportKind, string> = {
+  overview: 'Overview', pages: 'Pages', events: 'Events', acquisition: 'Acquisition',
+  ai_sources: 'AI sources', revenue: 'Revenue', funnels: 'Funnels', performance: 'Performance',
+  insights: 'Insights', uptime: 'Uptime', uptime_summary: 'Uptime summary',
+};
+
 export const DEFAULT_SHARED_REPORTS = [
   'overview',
   'acquisition',
@@ -29,11 +36,20 @@ export function normalizeProductReport(value: string): ReportKind | null {
     : null;
 }
 
-export function parseReportList(value?: string | null, fallback: readonly ReportKind[] = DEFAULT_SHARED_REPORTS) {
-  if (!value) return [...fallback];
-  const reports = value
-    .split(',')
-    .map(normalizeProductReport)
-    .filter(Boolean) as ReportKind[];
-  return reports.length > 0 ? Array.from(new Set(reports)) : [...fallback];
+export const reportSelection = z.array(z.string()).min(1, 'Choose at least one report.').transform((values, ctx) => {
+  const selected = new Set<ReportKind>();
+  for (const value of values) {
+    const report = normalizeProductReport(value);
+    if (!report) {
+      ctx.addIssue({ code: 'custom', message: 'Unknown report selection.' });
+      return z.NEVER;
+    }
+    selected.add(report);
+  }
+  return [...selected];
+});
+
+export function parseReportList(value?: string | null) {
+  if (value == null) return [...DEFAULT_SHARED_REPORTS];
+  return reportSelection.safeParse(value.split(',')).data ?? [];
 }

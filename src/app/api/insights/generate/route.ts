@@ -1,3 +1,4 @@
+import { revenueByCurrency } from '@/lib/revenue';
 import { NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -101,24 +102,28 @@ async function revenueInsights(siteId: string): Promise<InsightCandidate[]> {
   const currentFrom = new Date(now.getTime() - 7 * 86400000);
   const previousFrom = new Date(now.getTime() - 14 * 86400000);
   const [currentEvents, previousEvents] = await Promise.all([
-    prisma.event.findMany({ where: { siteId, revenueValue: { not: null }, timestamp: { gte: currentFrom, lte: now } }, select: { revenueValue: true } }),
-    prisma.event.findMany({ where: { siteId, revenueValue: { not: null }, timestamp: { gte: previousFrom, lt: currentFrom } }, select: { revenueValue: true } }),
+    prisma.event.findMany({ where: { siteId, revenueValue: { not: null }, timestamp: { gte: currentFrom, lte: now } }, select: { revenueValue: true, revenueCurrency: true } }),
+    prisma.event.findMany({ where: { siteId, revenueValue: { not: null }, timestamp: { gte: previousFrom, lt: currentFrom } }, select: { revenueValue: true, revenueCurrency: true } }),
   ]);
-  const current = sumRevenue(currentEvents);
-  const previous = sumRevenue(previousEvents);
-  if (previous <= 0) return [];
-  const change = ((current - previous) / previous) * 100;
-  if (change > -30) return [];
-  return [{
-    siteId,
-    type: 'revenue_drop',
-    severity: 'critical',
-    title: 'Revenue dropped this week',
-    body: `Tracked revenue is down ${Math.abs(change).toFixed(1)}% compared with the previous 7 days.`,
-    evidence: { current, previous, change },
-    impact: 'Revenue-sensitive conversion paths may need immediate review.',
-    recommendation: 'Compare revenue by source and landing page, then verify checkout or purchase event instrumentation.',
-  }];
+  const currentTotals = sumRevenue(currentEvents);
+  const drops: InsightCandidate[] = [];
+  for (const { currency, amount: previous } of sumRevenue(previousEvents)) {
+    const current = currentTotals.find((row) => row.currency === currency)?.amount ?? 0;
+    if (previous <= 0) continue;
+    const change = ((current - previous) / previous) * 100;
+    if (change > -30) continue;
+    drops.push({
+      siteId,
+      type: 'revenue_drop',
+      severity: 'critical',
+      title: `${currency} revenue dropped this week`,
+      body: `Tracked ${currency} revenue is down ${Math.abs(change).toFixed(1)}% compared with the previous 7 days.`,
+      evidence: { currency, current, previous, change },
+      impact: 'Revenue-sensitive conversion paths may need immediate review.',
+      recommendation: 'Compare revenue by source and landing page, then verify checkout or purchase event instrumentation.',
+    });
+  }
+  return drops;
 }
 
 async function uptimeInsights(siteId: string): Promise<InsightCandidate[]> {
@@ -250,8 +255,8 @@ async function campaignInsights(siteId: string): Promise<InsightCandidate[]> {
   }];
 }
 
-function sumRevenue(events: { revenueValue: unknown }[]) {
-  return events.reduce((sum, event) => sum + Number(event.revenueValue ?? 0), 0);
+function sumRevenue(events: { revenueValue: unknown; revenueCurrency: string | null }[]) {
+  return revenueByCurrency(events.map((event) => ({ currency: event.revenueCurrency, amount: Number(event.revenueValue) })));
 }
 
 function defaultImpact(severity: InsightCandidate['severity']) {

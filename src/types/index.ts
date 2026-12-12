@@ -77,6 +77,7 @@ export interface SiteWithStats {
   collectWebVitals: boolean;
   createdAt: string;
   pageviewCount: number;
+  monitors?: { id: string; name: string; managed: boolean }[];
 }
 
 export interface AgentTokenView {
@@ -112,8 +113,8 @@ export interface InsightSummary {
 
 export interface UptimeCheckResult {
   id: string;
-  statusCode: number;
-  responseTime: number;
+  statusCode: number | null;
+  responseTime: number | null;
   isUp: boolean;
   error: string | null;
   checkedAt: string;
@@ -121,7 +122,7 @@ export interface UptimeCheckResult {
 
 export interface UptimeSummary {
   uptimePercentage: number;
-  avgResponseTime: number;
+  avgResponseTime: number | null;
   totalChecks: number;
   currentStatus: 'up' | 'down' | 'unknown';
   lastCheck: UptimeCheckResult | null;
@@ -130,5 +131,5 @@ export interface UptimeSummary {
 export interface UptimeTimeseriesPoint {
   date: string;
   uptimePercentage: number;
-  avgResponseTime: number;
+  avgResponseTime: number | null;
 }

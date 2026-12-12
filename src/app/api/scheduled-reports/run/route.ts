@@ -1,8 +1,8 @@
 import nodemailer from 'nodemailer';
 import { NextResponse } from 'next/server';
 import type { ScheduledReport } from '@prisma/client';
-import { defaultDateRange, getReportData, type ReportKind } from '@/lib/reports';
-import { normalizeProductReport } from '@/lib/report-catalog';
+import { defaultDateRange, getReportData } from '@/lib/reports';
+import { reportSelection } from '@/lib/report-catalog';
 import { prisma } from '@/lib/prisma';
 import { safeFetch } from '@/lib/safe-fetch';
 
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
         enabled: true,
         OR: [{ nextRunAt: null }, { nextRunAt: { lte: new Date() } }],
       },
-      include: { site: true, org: true },
+      include: { site: { select: { name: true, domain: true } } },
       take: 25,
       orderBy: { nextRunAt: 'asc' },
     });
@@ -32,11 +32,20 @@ export async function POST(request: Request) {
     const results = [];
     for (const report of due) {
       try {
+        // Claim this occurrence before delivery. A crash after a send must not replay it.
+        const claim = await prisma.scheduledReport.updateMany({
+          where: { id: report.id, enabled: true, nextRunAt: report.nextRunAt, updatedAt: report.updatedAt },
+          data: { nextRunAt: nextRunDate(report.frequency) },
+        });
+        if (!claim.count) {
+          results.push({ id: report.id, status: 'skipped' });
+          continue;
+        }
         const payload = await buildScheduledPayload(report);
         await deliverScheduledReport(report, payload);
         await prisma.scheduledReport.update({
           where: { id: report.id },
-          data: { lastSentAt: new Date(), nextRunAt: nextRunDate(report.frequency) },
+          data: { lastSentAt: new Date() },
         });
         results.push({ id: report.id, status: 'sent' });
       } catch (error) {
@@ -56,9 +65,7 @@ export async function POST(request: Request) {
 
 async function buildScheduledPayload(report: ScheduledReport & { site: { name: string; domain: string } }) {
   const range = defaultDateRange();
-  const reports = report.reports
-    .map(normalizeProductReport)
-    .filter((kind): kind is ReportKind => Boolean(kind));
+  const reports = reportSelection.parse(report.reports);
   const data = Object.fromEntries(
     await Promise.all(
       reports.map(async (kind) => [kind, await getReportData(kind, report.siteId, range)] as const)
@@ -66,7 +73,7 @@ async function buildScheduledPayload(report: ScheduledReport & { site: { name: s
   );
   return {
     name: report.name,
-    site: report.site,
+    site: { name: report.site.name, domain: report.site.domain },
     range: { from: range.fromDate.toISOString(), to: range.toDate.toISOString() },
     reports,
     data,
@@ -75,14 +82,23 @@ async function buildScheduledPayload(report: ScheduledReport & { site: { name: s
 
 async function deliverScheduledReport(report: ScheduledReport, payload: unknown) {
   if (report.channelType === 'webhook') {
-    const res = await safeFetch(report.target, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(10_000),
-    }, 0);
-    await res.body?.cancel();
-    if (!res.ok) throw new Error(`Webhook delivery failed with HTTP ${res.status}`);
+    const occurrence = `${report.id}-${(report.nextRunAt ?? report.createdAt).getTime()}`;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await safeFetch(report.target, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': occurrence },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10_000),
+      }, 0);
+      await res.body?.cancel();
+      if (res.ok) return;
+      // Retry one explicit temporary refusal only. A timeout may already have delivered.
+      if (attempt === 0 && (res.status === 429 || res.status === 503)) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        continue;
+      }
+      throw new Error(`Webhook delivery failed with HTTP ${res.status}`);
+    }
     return;
   }
 

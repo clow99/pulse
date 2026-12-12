@@ -1,3 +1,4 @@
+import { alertRuleSchema } from '@/lib/validation';
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
@@ -28,14 +29,11 @@ export async function PUT(request: Request, context: RouteContext) {
     if (!rule) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const body = await request.json();
-    const updated = await prisma.alertRule.update({
-      where: { id },
-      data: {
-        enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
-        consecutiveFailures: Number.isInteger(body.consecutiveFailures) ? body.consecutiveFailures : undefined,
-        recoveryChecks: Number.isInteger(body.recoveryChecks) ? body.recoveryChecks : undefined,
-      },
+    const parsed = alertRuleSchema.pick({ consecutiveFailures: true, recoveryChecks: true, enabled: true }).safeParse({
+      consecutiveFailures: rule.consecutiveFailures, recoveryChecks: rule.recoveryChecks, enabled: rule.enabled, ...body,
     });
+    if (!parsed.success) return NextResponse.json({ error: 'Check thresholds must be between 1 and 10.' }, { status: 400 });
+    const updated = await prisma.alertRule.update({ where: { id }, data: parsed.data });
     return NextResponse.json(updated);
   } catch {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

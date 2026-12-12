@@ -1,3 +1,4 @@
+import { RevenueTotals, formatAmount } from './revenue';
 import { subDays } from 'date-fns';
 import { prisma } from './prisma';
 import { verifySiteAccess } from './site-access';
@@ -76,9 +77,9 @@ export async function getAnalyticsContext(siteId: string, userId: string) {
     }),
   ]);
 
-  const revenueTotal = revenueEvents.reduce((sum, event) => sum + Number(event.revenueValue ?? 0), 0);
-  const orderCount = new Set(revenueEvents.map((event, index) => event.orderId || `event-${index}`)).size;
   const poorVitals = webVitalSamples.filter((sample) => sample.rating === 'poor').length;
+  const totals = new RevenueTotals();
+  revenueEvents.forEach((event, i) => totals.add(Number(event.revenueValue), event.revenueCurrency, event.orderId || `event-${i}`));
 
   return {
     siteName: site.name,
@@ -89,12 +90,12 @@ export async function getAnalyticsContext(siteId: string, userId: string) {
     topReferrers: topReferrersRaw.map((r) => `${r.referrer} (${r._count.id})`).join(', ') || 'No referrer data',
     events: recentEvents.map((e) => `${e.name} (${e._count.id}x)`).join(', ') || 'No events tracked',
     revenue: revenueEvents.length
-      ? `${revenueTotal.toFixed(2)} across ${orderCount} order(s)`
+      ? totals.summary().byCurrency.map((row) => `${formatAmount(row.currency, row.totalRevenue)} across ${row.orders} order(s)`).join(', ')
       : 'No revenue events tracked',
     goals: goalsCount,
     funnels: funnelsCount,
     uptime: lastUptimeCheck
-      ? `${lastUptimeCheck.isUp ? 'up' : 'down'} (${lastUptimeCheck.statusCode || 'N/A'}, ${lastUptimeCheck.responseTime}ms)`
+      ? `${lastUptimeCheck.isUp ? 'up' : 'down'} (${lastUptimeCheck.statusCode || 'N/A'}, ${lastUptimeCheck.responseTime == null ? 'no timing' : `${lastUptimeCheck.responseTime}ms`})`
       : 'No uptime checks yet',
     performance: webVitalSamples.length
       ? `${poorVitals}/${webVitalSamples.length} web vital samples rated poor`

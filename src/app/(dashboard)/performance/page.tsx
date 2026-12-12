@@ -1,11 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSiteReport } from '@/components/dashboard/useSiteReport';
+import { ReportContent } from '@/components/dashboard/ReportContent';
 import { Card, Title, Badge } from '@velocityuikit/velocityui';
-import { startOfDay, endOfDay, parseISO } from 'date-fns';
 import { PageTransition } from '@/components/motion';
-import { useReportDateRange } from '@/components/dashboard/useReportDateRange';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
 import { ReportTable } from '@/components/dashboard/ReportTable';
 
@@ -32,25 +30,8 @@ interface PerformanceData {
 }
 
 export default function PerformancePage() {
-  const siteId = useSearchParams().get('siteId') || '';
-  const { from, to, setRange } = useReportDateRange();
-  const [data, setData] = useState<PerformanceData | null>(null);
-
-  const loadData = useCallback(async () => {
-    if (!siteId) return;
-    const params = new URLSearchParams({
-      siteId,
-      from: startOfDay(parseISO(from)).toISOString(),
-      to: endOfDay(parseISO(to)).toISOString(),
-    });
-    const res = await fetch(`/api/reports/performance?${params}`);
-    if (res.ok) setData(await res.json());
-  }, [from, siteId, to]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadData();
-  }, [loadData]);
+  const report = useSiteReport<PerformanceData>('performance');
+  const { from, to, setRange, data } = report;
 
   return (
     <PageTransition>
@@ -62,55 +43,56 @@ export default function PerformancePage() {
               Core Web Vitals are collected only for sites with web-vitals tracking enabled.
             </p>
           </div>
-          <DateRangePicker from={from} to={to} onChange={(nextFrom, nextTo) => { setRange(nextFrom, nextTo); }} />
+          <DateRangePicker from={from} to={to} onChange={setRange} />
         </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-          {(data?.metrics ?? []).map((metric) => (
-            <Card key={metric.name} variant="shadow">
-              <Card.Body>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong>{metric.name}</strong>
-                  <Badge size="sm" variant={metric.ratings.poor > 0 ? 'warning' : 'success'}>
-                    {metric.count} samples
-                  </Badge>
-                </div>
-                <p style={{ fontSize: '1.5rem', fontWeight: 700, margin: '0.75rem 0 0' }}>{metric.p75}</p>
-                <p style={{ color: 'var(--pulse-text-secondary)', fontSize: '0.75rem', margin: '0.25rem 0 0' }}>
-                  p75; avg {metric.average}
-                </p>
-              </Card.Body>
-            </Card>
-          ))}
-        </div>
-
-        <div className="pulse-section">
-          <Title level="h3" size="sm">Slowest Pages</Title>
-          <div style={{ marginTop: '1rem' }}>
-            <ReportTable
-              columns={[
-                { key: 'pathname', header: 'Page' },
-                { key: 'samples', header: 'Samples' },
-                { key: 'poorSamples', header: 'Poor' },
-                { key: 'lcpP75', header: 'LCP p75', render: (value) => value === null ? '--' : String(value) },
-                { key: 'inpP75', header: 'INP p75', render: (value) => value === null ? '--' : String(value) },
-                { key: 'clsP75', header: 'CLS p75', render: (value) => value === null ? '--' : String(value) },
-              ]}
-              data={data?.slowestPages ?? []}
-            />
+        <ReportContent report={report}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+            {(data?.metrics ?? []).map((metric) => (
+              <Card key={metric.name} variant="shadow">
+                <Card.Body>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong>{metric.name}</strong>
+                    <Badge size="sm" variant={metric.ratings.poor > 0 ? 'warning' : 'success'}>
+                      {metric.count} samples
+                    </Badge>
+                  </div>
+                  <p style={{ fontSize: '1.5rem', fontWeight: 700, margin: '0.75rem 0 0' }}>{metric.p75}{metric.name === 'CLS' ? '' : ' ms'}</p>
+                  <p style={{ color: 'var(--pulse-text-secondary)', fontSize: '0.75rem', margin: '0.25rem 0 0' }}>
+                    75th percentile · Avg. {metric.average}{metric.name === 'CLS' ? '' : ' ms'}
+                  </p>
+                </Card.Body>
+              </Card>
+            ))}
           </div>
-        </div>
 
-        <div className="pulse-report-pair">
           <div className="pulse-section">
-            <Title level="h3" size="sm">Devices</Title>
-            <ReportTable columns={qualityColumns} data={data?.devices ?? []} />
+            <Title level="h3" size="sm">Slowest Pages</Title>
+            <div style={{ marginTop: '1rem' }}>
+              <ReportTable
+                columns={[
+                  { key: 'pathname', header: 'Page' },
+                  { key: 'samples', header: 'Samples' },
+                  { key: 'poorSamples', header: 'Poor' },
+                  { key: 'lcpP75', header: 'LCP p75', render: (value) => value === null ? '--' : String(value) },
+                  { key: 'inpP75', header: 'INP p75', render: (value) => value === null ? '--' : String(value) },
+                  { key: 'clsP75', header: 'CLS p75', render: (value) => value === null ? '--' : String(value) },
+                ]}
+                data={data?.slowestPages ?? []}
+              />
+            </div>
           </div>
-          <div className="pulse-section">
-            <Title level="h3" size="sm">Browsers</Title>
-            <ReportTable columns={qualityColumns} data={data?.browsers ?? []} />
+
+          <div className="pulse-report-pair">
+            <div className="pulse-section">
+              <Title level="h3" size="sm">Devices</Title>
+              <ReportTable columns={qualityColumns} data={data?.devices ?? []} />
+            </div>
+            <div className="pulse-section">
+              <Title level="h3" size="sm">Browsers</Title>
+              <ReportTable columns={qualityColumns} data={data?.browsers ?? []} />
+            </div>
           </div>
-        </div>
+        </ReportContent>
       </div>
     </PageTransition>
   );

@@ -93,7 +93,7 @@ export async function runAgentReport(
     case 'uptime':
       return getUptimeReport(siteId, range);
     case 'uptime_summary':
-      return getUptimeSummary(siteId, range.fromDate);
+      return getUptimeSummary(siteId, range.fromDate, range.toDate);
   }
 }
 

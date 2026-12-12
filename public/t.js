@@ -70,14 +70,24 @@
       payload.properties = properties || {};
     }
 
-    var body = JSON.stringify(payload);
+    if (type === 'web_vital') {
+      payload.name = name;
+      payload.value = properties.value;
+      payload.rating = properties.rating;
+    }
 
-    if (typeof navigator.sendBeacon === 'function') {
-      navigator.sendBeacon(endpoint, new Blob([body], { type: 'application/json' }));
+    var body = JSON.stringify(payload);
+    // Plain text keeps page-exit requests simple across origins. The collector parses JSON.
+    if (typeof window.fetch === 'function') {
+      window.fetch(endpoint, {
+        method: 'POST',
+        body: body,
+        keepalive: true,
+        credentials: 'omit',
+      }).catch(function () { /* Never retry ambiguous deliveries or interrupt the host page. */ });
     } else {
       var xhr = new XMLHttpRequest();
       xhr.open('POST', endpoint, true);
-      xhr.setRequestHeader('Content-Type', 'application/json');
       xhr.send(body);
     }
   }
@@ -130,6 +140,7 @@
   function sendVital(name, value) {
     if (!collectWebVitals || !Number.isFinite(value)) return;
     var rounded = name === 'CLS' ? Math.round(value * 1000) / 1000 : Math.round(value);
+    if (sentVitals[name] === rounded) return;
     sentVitals[name] = rounded;
     send('web_vital', name, { value: rounded, rating: rating(name, rounded) });
   }
@@ -145,14 +156,14 @@
     } catch (_) {}
 
     try {
-      var paintEntries = performance.getEntriesByType('paint') || [];
-      for (var i = 0; i < paintEntries.length; i++) {
-        if (paintEntries[i].name === 'first-contentful-paint') {
-          sendVital('FCP', paintEntries[i].startTime);
-        }
-      }
+      new PerformanceObserver(function (list) {
+        list.getEntries().forEach(function (entry) {
+          if (entry.name === 'first-contentful-paint') sendVital('FCP', entry.startTime);
+        });
+      }).observe({ type: 'paint', buffered: true });
     } catch (_) {}
 
+    var observingCls = false;
     var lcp = 0;
     var cls = 0;
     var inp = 0;
@@ -175,6 +186,7 @@
           }
         }
       }).observe({ type: 'layout-shift', buffered: true });
+      observingCls = true;
     } catch (_) {}
 
     try {
@@ -188,9 +200,9 @@
     } catch (_) {}
 
     function flushFinalVitals() {
-      if (lcp && sentVitals.LCP !== lcp) sendVital('LCP', lcp);
-      if (cls && sentVitals.CLS !== cls) sendVital('CLS', cls);
-      if (inp && sentVitals.INP !== inp) sendVital('INP', inp);
+      if (lcp) sendVital('LCP', lcp);
+      if (observingCls) sendVital('CLS', cls);
+      if (inp) sendVital('INP', inp);
     }
 
     window.addEventListener('pagehide', flushFinalVitals);

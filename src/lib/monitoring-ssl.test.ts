@@ -16,6 +16,7 @@ vi.mock('./safe-fetch', () => ({
 }));
 vi.mock('./notifications', () => ({ sendNotification: vi.fn() }));
 vi.mock('./prisma', () => ({ prisma: {
+  $transaction<T>(run: (tx: unknown) => T) { return run(this); },
   monitor: { findUnique: mocks.monitorFind, update: mocks.monitorUpdate },
   uptimeCheck: { create: mocks.checkCreate, findMany: vi.fn().mockResolvedValue([]) },
   alertRule: { findMany: vi.fn().mockResolvedValue([]) },

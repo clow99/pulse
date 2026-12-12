@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { formatAmount, type CurrencyTotal } from '@/lib/revenue';
 import { format, parseISO } from 'date-fns';
 import { useSearchParams } from 'next/navigation';
 import { useDashboard } from '@/components/dashboard/DashboardShell';
@@ -32,8 +33,7 @@ interface EventSummary {
   uniqueTriggers: number;
 }
 interface RevenueSummary {
-  totalRevenue: number;
-  currency: string;
+  byCurrency: CurrencyTotal[];
 }
 interface InsightItem {
   id: string;
@@ -105,7 +105,7 @@ export default function OverviewPage() {
         read<{ summary: RevenueSummary }>(`/api/reports/revenue?${query}`),
         read<InsightItem[]>(`/api/insights?${new URLSearchParams({ siteId })}`),
         read<UptimeSummary>(
-          `/api/reports/uptime/summary?${new URLSearchParams({ siteId })}`,
+          `/api/reports/uptime/summary?${query}`,
         ),
       ]);
       if (controller.signal.aborted) return;
@@ -352,7 +352,7 @@ export default function OverviewPage() {
                   <aside className="pulse-overview-side">
                     <UptimeSummaryCard
                       data={report.uptime}
-                      siteId={siteId}
+                      href={href('uptime')}
                       staticValues
                     />
                     <section
@@ -378,22 +378,12 @@ export default function OverviewPage() {
                           {Math.floor(data.stats.avgSessionDuration % 60)}s
                         </strong>
                       </div>
-                      {report.revenue && report.revenue.totalRevenue > 0 && (
-                        <div className="pulse-signal-row">
-                          <span>
-                            Revenue
-                            {report.revenue.currency === 'MIXED'
-                              ? ' (mixed currencies)'
-                              : ` (${report.revenue.currency})`}
-                          </span>
-                          <strong>
-                            {report.revenue.totalRevenue.toLocaleString(
-                              undefined,
-                              { maximumFractionDigits: 2 },
-                            )}
-                          </strong>
+                      {report.revenue?.byCurrency.map((row) => (
+                        <div className="pulse-signal-row" key={row.currency}>
+                          <span>Revenue</span>
+                          <strong>{formatAmount(row.currency, row.totalRevenue)}</strong>
                         </div>
-                      )}
+                      ))}
                       <Link href={href('events')}>
                         Explore events
                         <DashboardIcon name="arrow" />

@@ -46,6 +46,8 @@ export default function MonitoringSettingsPage() {
 
   const [sites, setSites] = useState<SiteWithStats[]>([]);
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [failures, setFailures] = useState(2);
+  const [recoveries, setRecoveries] = useState(1);
   const [rules, setRules] = useState<AlertRule[]>([]);
   const [statusPages, setStatusPages] = useState<StatusPageRecord[]>([]);
   const [notificationStatus, setNotificationStatus] = useState<NotificationStatus | null>(null);
@@ -124,8 +126,8 @@ export default function MonitoringSettingsPage() {
         body: JSON.stringify({
           siteId: selectedSite.id,
           notificationChannelId: channelId,
-          consecutiveFailures: 2,
-          recoveryChecks: 1,
+          consecutiveFailures: failures,
+          recoveryChecks: recoveries,
         }),
       });
       if (res.ok) loadRules();
@@ -280,13 +282,27 @@ export default function MonitoringSettingsPage() {
                   {rules.map((rule) => (
                     <div key={rule.id} className="pulse-list-row">
                       <span>
-                        Notify {rule.notificationChannel.name} after {rule.consecutiveFailures} failures; recover after {rule.recoveryChecks} success.
+                        {rule.notificationChannel.name} · {rule.consecutiveFailures} to alert · {rule.recoveryChecks} to recover
                       </span>
                       <Badge size="sm" variant={rule.enabled ? 'success' : 'default'}>
                         {rule.enabled ? 'Enabled' : 'Disabled'}
                       </Badge>
                     </div>
                   ))}
+                </div>
+              )}
+              {channels.length > 0 && (
+                <div className="pulse-bundle-actions">
+                  <label>Failures to alert
+                    <select className="pulse-select" value={failures} onChange={(event) => setFailures(Number(event.target.value))}>
+                      {Array.from({ length: 10 }, (_, i) => <option key={i}>{i + 1}</option>)}
+                    </select>
+                  </label>
+                  <label>Successes to recover
+                    <select className="pulse-select" value={recoveries} onChange={(event) => setRecoveries(Number(event.target.value))}>
+                      {Array.from({ length: 10 }, (_, i) => <option key={i}>{i + 1}</option>)}
+                    </select>
+                  </label>
                 </div>
               )}
               <div className="pulse-toolbar" style={{ marginBottom: 0 }}>

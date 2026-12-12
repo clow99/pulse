@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { createOrgSchema, createSiteSchema } from '@/lib/validation';
 import { generateSiteToken } from '@/lib/tokens';
+import { defaultSiteCheck } from '@/lib/site-monitors';
 import { generateSlug } from '@/lib/slugify';
 
 export async function POST(request: Request) {
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
     const analyticsSite = await tx.site.create({
       data: { orgId: organization.id, serviceId: service.id, name: site.data.name, domain: site.data.domain, token, collectWebVitals: site.data.collectWebVitals ?? false },
     });
-    await tx.monitor.create({ data: { serviceId: service.id, name: `${site.data.name} HTTP`, type: 'http', config: { url: `https://${site.data.domain}`, method: 'HEAD', expectedStatusMin: 200, expectedStatusMax: 399 }, nextRunAt: new Date() } });
+    await tx.monitor.create({ data: { serviceId: service.id, name: `${site.data.name} HTTP`, type: 'http', config: defaultSiteCheck(analyticsSite), nextRunAt: new Date() } });
     return { organization, project, environment, service, site: analyticsSite };
   });
   return NextResponse.json(created, { status: 201 });

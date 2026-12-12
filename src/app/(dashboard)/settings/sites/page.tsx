@@ -59,6 +59,11 @@ export default function SitesPage() {
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<SiteWithStats | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SiteWithStats | null>(null);
+  const [pauseDefault, setPauseDefault] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const monitors = deleteTarget?.monitors ?? [];
+  const defaultMonitor = monitors.find((monitor) => monitor.managed);
+  const continuing = monitors.filter((monitor) => !pauseDefault || monitor !== defaultMonitor);
   const [expandedSiteId, setExpandedSiteId] = useState<string | null>(null);
   const [copiedTokenId, setCopiedTokenId] = useState<string | null>(null);
   const [setupChecks, setSetupChecks] = useState<Record<string, SetupCheck>>({});
@@ -276,7 +281,8 @@ export default function SitesPage() {
     setSubmitting(true);
 
     try {
-      const res = await fetch(`/api/sites/${deleteTarget.id}`, {
+      const query = pauseDefault && defaultMonitor ? `?pauseMonitor=${encodeURIComponent(defaultMonitor.id)}` : '';
+      const res = await fetch(`/api/sites/${deleteTarget.id}${query}`, {
         method: 'DELETE',
       });
 
@@ -284,9 +290,11 @@ export default function SitesPage() {
         setSites((prev) => prev.filter((s) => s.id !== deleteTarget.id));
         setDeleteTarget(null);
         router.refresh();
+      } else {
+        setDeleteError((await res.json()).error || 'Unable to delete this site.');
       }
     } catch {
-      // silently fail
+      setDeleteError('Unable to delete this site. Try again.');
     } finally {
       setSubmitting(false);
     }
@@ -383,7 +391,7 @@ export default function SitesPage() {
           <Button
             variant="danger"
             size="sm"
-            onClick={() => setDeleteTarget(row)}
+            onClick={() => { setDeleteError(''); setPauseDefault(false); setDeleteTarget(row); }}
           >
             Delete
           </Button>
@@ -547,6 +555,19 @@ export default function SitesPage() {
               Are you sure you want to delete <strong>{deleteTarget?.name}</strong>?
               All tracking data for this site will be permanently removed.
             </p>
+            {defaultMonitor && (
+              <label>
+                <input type="checkbox" checked={pauseDefault} disabled={submitting}
+                  onChange={(event) => setPauseDefault(event.target.checked)} />
+                {' '}Also pause the automatic monitor “{defaultMonitor.name}”
+              </label>
+            )}
+            {continuing.length > 0 && (
+              <p className="pulse-page-subtitle" role="status">
+                These monitors will keep running in the project — {continuing.map((m) => m.name).join(', ')}.
+              </p>
+            )}
+            {deleteError && <Alert variant="danger">{deleteError}</Alert>}
           </Dialog.Body>
           <Dialog.Footer className="pulse-dialog-footer">
             <Button variant="ghost" onClick={closeDeleteDialog}>

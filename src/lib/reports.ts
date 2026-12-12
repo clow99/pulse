@@ -1,3 +1,5 @@
+import { RevenueTotals } from './revenue';
+import { Prisma } from '@prisma/client';
 import { subDays } from 'date-fns';
 import { prisma } from './prisma';
 import { calculateBounceRate } from './tracking';
@@ -174,66 +176,22 @@ export async function getOverviewReport(siteId: string, range: ReportRange) {
     };
   });
 
-  const topPagesRaw = await prisma.pageview.groupBy({
-    by: ['pathname'],
-    where: baseWhere,
-    _count: { id: true },
-    orderBy: { _count: { id: 'desc' } },
-    take: 10,
-  });
-
-  const topPages = await Promise.all(
-    topPagesRaw.map(async (row) => {
-      const visitorCount = await prisma.$queryRaw<[{ count: bigint }]>`
-        SELECT COUNT(DISTINCT "visitId") as count
-        FROM "Pageview"
-        WHERE "siteId" = ${siteId}
-          AND "pathname" = ${row.pathname}
-          AND "timestamp" >= ${fromDate}
-          AND "timestamp" <= ${toDate}
-      `;
-      return {
-        pathname: row.pathname,
-        views: row._count.id,
-        visitors: Number(visitorCount[0]?.count ?? 0),
-      };
-    })
-  );
-
-  const topReferrersRaw = await prisma.pageview.groupBy({
-    by: ['referrer'],
-    where: {
-      ...baseWhere,
-      referrer: { not: '' },
-    },
-    _count: { id: true },
-    orderBy: { _count: { id: 'desc' } },
-    take: 10,
-  });
-
-  const totalWithReferrer = topReferrersRaw.reduce(
-    (sum, r) => sum + r._count.id,
-    0
-  );
-  const topReferrers = await Promise.all(
-    topReferrersRaw.map(async (row) => {
-      const visitorCount = await prisma.$queryRaw<[{ count: bigint }]>`
-        SELECT COUNT(DISTINCT "visitId") as count
-        FROM "Pageview"
-        WHERE "siteId" = ${siteId}
-          AND "referrer" = ${row.referrer}
-          AND "timestamp" >= ${fromDate}
-          AND "timestamp" <= ${toDate}
-      `;
-      const pct =
-        totalWithReferrer > 0 ? (row._count.id / totalWithReferrer) * 100 : 0;
-      return {
-        referrer: row.referrer,
-        visitors: Number(visitorCount[0]?.count ?? 0),
-        percentage: Math.round(pct * 100) / 100,
-      };
-    })
-  );
+  const [topPages, referrals] = await Promise.all([
+    pageRows(siteId, range, undefined, 10, 0),
+    prisma.$queryRaw<Array<{ referrer: string; views: bigint; visitors: bigint }>>`
+      SELECT "referrer", COUNT(*) AS views, COUNT(DISTINCT "visitId") AS visitors
+      FROM "Pageview"
+      WHERE "siteId" = ${siteId} AND "timestamp" BETWEEN ${fromDate} AND ${toDate}
+        AND "referrer" <> ''
+      GROUP BY "referrer" ORDER BY views DESC, "referrer" LIMIT 10
+    `,
+  ]);
+  const totalWithReferrer = referrals.reduce((sum, row) => sum + Number(row.views), 0);
+  const topReferrers = referrals.map((row) => ({
+    referrer: row.referrer,
+    visitors: Number(row.visitors),
+    percentage: Math.round(Number(row.views) * 10000 / totalWithReferrer) / 100,
+  }));
 
   return {
     stats: {
@@ -251,70 +209,49 @@ export async function getOverviewReport(siteId: string, range: ReportRange) {
   };
 }
 
+function pageFilter(siteId: string, { fromDate, toDate }: ReportRange, search?: string) {
+  return Prisma.sql`"siteId" = ${siteId} AND "timestamp" BETWEEN ${fromDate} AND ${toDate}
+    ${search ? Prisma.sql`AND "pathname" ILIKE ${'%' + search + '%'}` : Prisma.empty}`;
+}
+
+async function pageRows(siteId: string, range: ReportRange, search: string | undefined, limit: number, offset: number) {
+  const rows = await prisma.$queryRaw<Array<{ pathname: string; views: bigint; visitors: bigint }>>`
+    SELECT "pathname", COUNT(*) AS views, COUNT(DISTINCT "visitId") AS visitors
+    FROM "Pageview" WHERE ${pageFilter(siteId, range, search)}
+    GROUP BY "pathname" ORDER BY views DESC, "pathname"
+    LIMIT ${limit} OFFSET ${offset}
+  `;
+  return rows.map(({ pathname, views, visitors }) => ({
+    pathname, views: Number(views), visitors: Number(visitors),
+  }));
+}
+
 export async function getPagesReport(
   siteId: string,
   range: ReportRange,
   options: { page?: number; limit?: number; search?: string } = {}
 ) {
-  const { fromDate, toDate } = range;
   const page = options.page ?? 1;
   const limit = options.limit ?? 20;
-  const search = options.search;
-
-  const baseWhere = {
-    siteId,
-    timestamp: { gte: fromDate, lte: toDate },
-    ...(search
-      ? { pathname: { contains: search, mode: 'insensitive' as const } }
-      : {}),
-  };
-
-  const [grouped, totalResult] = await Promise.all([
-    prisma.pageview.groupBy({
-      by: ['pathname'],
-      where: baseWhere,
-      _count: { id: true },
-      orderBy: { _count: { id: 'desc' } },
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
-    search
-      ? prisma.$queryRaw<[{ count: bigint }]>`
-          SELECT COUNT(DISTINCT "pathname") as count FROM "Pageview"
-          WHERE "siteId" = ${siteId}
-            AND "timestamp" >= ${fromDate}
-            AND "timestamp" <= ${toDate}
-            AND "pathname" ILIKE ${'%' + search + '%'}
-        `
-      : prisma.$queryRaw<[{ count: bigint }]>`
-          SELECT COUNT(DISTINCT "pathname") as count FROM "Pageview"
-          WHERE "siteId" = ${siteId}
-            AND "timestamp" >= ${fromDate}
-            AND "timestamp" <= ${toDate}
-        `,
+  const [data, count] = await Promise.all([
+    pageRows(siteId, range, options.search, limit, (page - 1) * limit),
+    prisma.$queryRaw<Array<{ count: bigint }>>`
+      SELECT COUNT(DISTINCT "pathname") AS count FROM "Pageview"
+      WHERE ${pageFilter(siteId, range, options.search)}
+    `,
   ]);
+  return { data, total: Number(count[0]?.count ?? 0), page, limit };
+}
 
-  const total = Number(totalResult[0]?.count ?? 0);
-
-  const data = await Promise.all(
-    grouped.map(async (row) => {
-      const visitorCount = await prisma.$queryRaw<[{ count: bigint }]>`
-        SELECT COUNT(DISTINCT "visitId") as count
-        FROM "Pageview"
-        WHERE "siteId" = ${siteId}
-          AND "pathname" = ${row.pathname}
-          AND "timestamp" >= ${fromDate}
-          AND "timestamp" <= ${toDate}
-      `;
-      return {
-        pathname: row.pathname,
-        views: row._count.id,
-        visitors: Number(visitorCount[0]?.count ?? 0),
-      };
-    })
-  );
-
-  return { data, total, page, limit };
+export async function* exportPageBatches(siteId: string, range: ReportRange) {
+  const limit = 1000;
+  // Freeze an open-ended range before paging so today's new visits cannot shift offsets.
+  const snapshot = { ...range, toDate: new Date(Math.min(Date.now(), range.toDate.getTime())) };
+  for (let offset = 0; ; offset += limit) {
+    const batch = await pageRows(siteId, snapshot, undefined, limit, offset);
+    if (batch.length) yield batch;
+    if (batch.length < limit) return;
+  }
 }
 
 function aggregatePropertyBreakdown(events: { properties: unknown }[]) {
@@ -373,29 +310,14 @@ export async function getEventsReport(
     };
   }
 
-  const grouped = await prisma.event.groupBy({
-    by: ['name'],
-    where: baseWhere,
-    _count: { id: true },
-  });
-
-  return Promise.all(
-    grouped.map(async (row) => {
-      const uniqueResult = await prisma.$queryRaw<[{ count: bigint }]>`
-        SELECT COUNT(DISTINCT "visitId") as count
-        FROM "Event"
-        WHERE "siteId" = ${siteId}
-          AND "name" = ${row.name}
-          AND "timestamp" >= ${fromDate}
-          AND "timestamp" <= ${toDate}
-      `;
-      return {
-        name: row.name,
-        count: row._count.id,
-        uniqueTriggers: Number(uniqueResult[0]?.count ?? 0),
-      };
-    })
-  );
+  const grouped = await prisma.$queryRaw<Array<{ name: string; count: bigint; visitors: bigint }>>`
+    SELECT "name", COUNT(*) AS count, COUNT(DISTINCT "visitId") AS visitors
+    FROM "Event" WHERE "siteId" = ${siteId} AND "timestamp" BETWEEN ${fromDate} AND ${toDate}
+    GROUP BY "name" ORDER BY count DESC, "name"
+  `;
+  return grouped.map((row) => ({
+    name: row.name, count: Number(row.count), uniqueTriggers: Number(row.visitors),
+  }));
 }
 
 function withPercentage<T extends { count: number }>(
@@ -526,6 +448,7 @@ export async function getAiSourcesReport(siteId: string, range: ReportRange) {
     prisma.goal.findMany({ where: { siteId } }),
   ]);
 
+  const totals = new RevenueTotals();
   const sourceBuckets = new Map<string, AiSourceBucket>();
   const visitSource = new Map<string, string>();
   const firstActivityByVisit = new Map<string, Date>();
@@ -565,9 +488,9 @@ export async function getAiSourcesReport(siteId: string, range: ReportRange) {
     increment(bucket.eventNames, event.name);
     const value = Number(event.revenueValue ?? 0);
     if (value > 0) {
-      bucket.revenue += value;
-      bucket.orderKeys.add(event.orderId || event.id);
-      if (event.revenueCurrency) bucket.currencies.add(event.revenueCurrency);
+      const order = event.orderId || event.id;
+      bucket.totals.add(value, event.revenueCurrency, order);
+      totals.add(value, event.revenueCurrency, order);
     }
   }
 
@@ -608,22 +531,27 @@ export async function getAiSourcesReport(siteId: string, range: ReportRange) {
   }
 
   const sources = Array.from(sourceBuckets.values())
-    .map((bucket) => ({
-      source: bucket.source,
-      label: bucket.label,
-      visitors: bucket.visitKeys.size,
-      pageviews: bucket.pageviews,
-      events: bucket.events,
-      conversions: Array.from(bucket.goals.values()).reduce((sum, count) => sum + count, 0),
-      revenue: Math.round(bucket.revenue * 100) / 100,
-      orders: bucket.orderKeys.size,
-      currency: bucket.currencies.size === 1 ? Array.from(bucket.currencies)[0] : bucket.currencies.size > 1 ? 'MIXED' : 'USD',
-      landingPages: topMap(bucket.landingPages, 'pathname'),
-      eventNames: topMap(bucket.eventNames, 'name'),
-      goals: topMap(bucket.goals, 'name'),
-    }))
+    .map((bucket) => {
+      const amounts = bucket.totals.summary();
+      return {
+        source: bucket.source,
+        label: bucket.label,
+        visitors: bucket.visitKeys.size,
+        pageviews: bucket.pageviews,
+        events: bucket.events,
+        conversions: Array.from(bucket.goals.values()).reduce((sum, count) => sum + count, 0),
+        revenue: amounts.totalRevenue,
+        orders: amounts.orders,
+        currency: amounts.currency,
+        byCurrency: amounts.byCurrency,
+        landingPages: topMap(bucket.landingPages, 'pathname'),
+        eventNames: topMap(bucket.eventNames, 'name'),
+        goals: topMap(bucket.goals, 'name'),
+      };
+    })
     .sort((a, b) => b.visitors - a.visitors || b.pageviews - a.pageviews);
 
+  const amounts = totals.summary();
   return {
     summary: {
       sources: sources.length,
@@ -631,7 +559,9 @@ export async function getAiSourcesReport(siteId: string, range: ReportRange) {
       pageviews: sources.reduce((sum, item) => sum + item.pageviews, 0),
       events: sources.reduce((sum, item) => sum + item.events, 0),
       conversions: goalVisitKeys.size,
-      revenue: Math.round(sources.reduce((sum, item) => sum + item.revenue, 0) * 100) / 100,
+      revenue: amounts.totalRevenue,
+      currency: amounts.currency,
+      byCurrency: amounts.byCurrency,
     },
     sources,
   };
@@ -682,18 +612,13 @@ export async function getRevenueReport(siteId: string, range: ReportRange) {
     landingPage: event.visitId ? landingPages.get(event.visitId) || event.pathname : event.pathname,
     sourceGroup: classifyTrafficSource(event).group,
   }));
-  const totalRevenue = normalized.reduce((sum, event) => sum + event.value, 0);
-  const orderKeys = new Set(normalized.map((event) => event.orderId || event.id));
-  const orders = orderKeys.size;
-  const currencies = Array.from(new Set(normalized.map((event) => event.revenueCurrency || 'USD')));
+  const totals = new RevenueTotals();
+  for (const event of normalized) {
+    totals.add(event.value, event.revenueCurrency, event.orderId || event.id);
+  }
 
   return {
-    summary: {
-      totalRevenue: Math.round(totalRevenue * 100) / 100,
-      orders,
-      averageOrderValue: orders > 0 ? Math.round((totalRevenue / orders) * 100) / 100 : 0,
-      currency: currencies.length === 1 ? currencies[0] : 'MIXED',
-    },
+    summary: totals.summary(),
     breakdowns: {
       sources: groupRevenue(normalized, (event) => event.utmSource || 'Direct / unknown'),
       sourceGroups: groupRevenue(normalized, (event) => event.sourceGroup),
@@ -824,17 +749,18 @@ export async function getInsightsReport(siteId: string) {
   });
 }
 
-export async function getUptimeSummary(siteId: string, since?: Date) {
+export async function getUptimeSummary(siteId: string, since?: Date, until = new Date()) {
   const fromDate = since ?? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
+  const where = { siteId, checkedAt: { gte: fromDate, lte: until } };
   const [checks, lastCheck] = await Promise.all([
     prisma.uptimeCheck.aggregate({
-      where: { siteId, checkedAt: { gte: fromDate } },
+      where,
       _count: { id: true },
       _avg: { responseTime: true },
     }),
     prisma.uptimeCheck.findFirst({
-      where: { siteId },
+      where,
       orderBy: { checkedAt: 'desc' },
     }),
   ]);
@@ -843,13 +769,13 @@ export async function getUptimeSummary(siteId: string, since?: Date) {
   const upCount =
     totalChecks > 0
       ? await prisma.uptimeCheck.count({
-          where: { siteId, checkedAt: { gte: fromDate }, isUp: true },
+          where: { ...where, isUp: true },
         })
       : 0;
 
   const uptimePercentage =
     totalChecks > 0 ? Math.round((upCount / totalChecks) * 10000) / 100 : 0;
-  const avgResponseTime = Math.round(checks._avg.responseTime ?? 0);
+  const avgResponseTime = checks._avg.responseTime === null ? null : Math.round(checks._avg.responseTime);
   const currentStatus: 'up' | 'down' | 'unknown' = lastCheck
     ? lastCheck.isUp
       ? 'up'
@@ -889,7 +815,7 @@ export async function getUptimeReport(siteId: string, range: ReportRange) {
   const avgResponseTime =
     responseChecks.length > 0
       ? Math.round(responseChecks.reduce((sum, c) => sum + (c.responseTime ?? 0), 0) / responseChecks.length)
-      : 0;
+      : null;
 
   const lastCheck = checks[0] ?? null;
   const currentStatus: 'up' | 'down' | 'unknown' = lastCheck
@@ -918,16 +844,19 @@ export async function getUptimeReport(siteId: string, range: ReportRange) {
   const durationMs = toDate.getTime() - fromDate.getTime();
   const groupByHour = durationMs <= 2 * 24 * 60 * 60 * 1000;
 
-  const buckets = new Map<string, { up: number; total: number; totalResponseTime: number }>();
+  const buckets = new Map<string, { up: number; total: number; timings: number; totalResponseTime: number }>();
   for (const check of checks) {
     const d = new Date(check.checkedAt);
     const key = groupByHour
       ? `${d.toISOString().slice(0, 10)} ${String(d.getUTCHours()).padStart(2, '0')}:00`
       : d.toISOString().slice(0, 10);
 
-    const bucket = buckets.get(key) ?? { up: 0, total: 0, totalResponseTime: 0 };
+    const bucket = buckets.get(key) ?? { up: 0, total: 0, timings: 0, totalResponseTime: 0 };
     bucket.total++;
-    bucket.totalResponseTime += check.responseTime ?? 0;
+    if (check.responseTime !== null) {
+      bucket.timings++;
+      bucket.totalResponseTime += check.responseTime;
+    }
     if (check.isUp) bucket.up++;
     buckets.set(key, bucket);
   }
@@ -936,7 +865,7 @@ export async function getUptimeReport(siteId: string, range: ReportRange) {
     .map(([date, b]) => ({
       date,
       uptimePercentage: Math.round((b.up / b.total) * 10000) / 100,
-      avgResponseTime: Math.round(b.totalResponseTime / b.total),
+      avgResponseTime: b.timings ? Math.round(b.totalResponseTime / b.timings) : null,
     }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
@@ -957,10 +886,8 @@ interface AiSourceBucket {
   label: string;
   pageviews: number;
   events: number;
-  revenue: number;
+  totals: RevenueTotals;
   visitKeys: Set<string>;
-  orderKeys: Set<string>;
-  currencies: Set<string>;
   landingPages: Map<string, number>;
   eventNames: Map<string, number>;
   goals: Map<string, number>;
@@ -978,10 +905,8 @@ function ensureAiBucket(
     label,
     pageviews: 0,
     events: 0,
-    revenue: 0,
+    totals: new RevenueTotals(),
     visitKeys: new Set<string>(),
-    orderKeys: new Set<string>(),
-    currencies: new Set<string>(),
     landingPages: new Map<string, number>(),
     eventNames: new Map<string, number>(),
     goals: new Map<string, number>(),
@@ -1042,27 +967,20 @@ type SourceRow = {
   utmCampaign?: string | null;
 };
 
-function groupRevenue<T extends { value: number }>(
+function groupRevenue<T extends { value: number; id: string; orderId: string | null; revenueCurrency: string | null }>(
   events: T[],
   getKey: (event: T) => string
 ) {
-  const groups = new Map<string, { revenue: number; orders: number }>();
+  const groups = new Map<string, RevenueTotals>();
   for (const event of events) {
     const key = getKey(event);
-    const current = groups.get(key) ?? { revenue: 0, orders: 0 };
-    current.revenue += event.value;
-    current.orders++;
-    groups.set(key, current);
+    const totals = groups.get(key) ?? new RevenueTotals();
+    totals.add(event.value, event.revenueCurrency, event.orderId || event.id);
+    groups.set(key, totals);
   }
-  return Array.from(groups.entries())
-    .map(([name, value]) => ({
-      name,
-      revenue: Math.round(value.revenue * 100) / 100,
-      orders: value.orders,
-      averageOrderValue: value.orders > 0 ? Math.round((value.revenue / value.orders) * 100) / 100 : 0,
-    }))
-    .sort((a, b) => b.revenue - a.revenue)
-    .slice(0, 20);
+  return Array.from(groups).flatMap(([name, totals]) =>
+    totals.summary().byCurrency.map(({ totalRevenue, ...row }) => ({ name, revenue: totalRevenue, ...row }))
+  ).sort((a, b) => a.currency.localeCompare(b.currency) || b.revenue - a.revenue);
 }
 
 function groupBy<T>(items: T[], getKey: (item: T) => string) {
@@ -1123,6 +1041,6 @@ export async function getReportData(
     case 'uptime':
       return getUptimeReport(siteId, range);
     case 'uptime_summary':
-      return getUptimeSummary(siteId, range.fromDate);
+      return getUptimeSummary(siteId, range.fromDate, range.toDate);
   }
 }

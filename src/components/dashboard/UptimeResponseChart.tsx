@@ -52,7 +52,7 @@ export function UptimeResponseChart({
             />
             <Tooltip
               {...chartTooltip}
-              formatter={(value) => [`${Number(value ?? 0)}ms`, 'Avg Response']}
+              formatter={(value) => [value == null ? '—' : `${Number(value)}ms`, 'Avg Response']}
               labelFormatter={(label) => label}
             />
             <Area

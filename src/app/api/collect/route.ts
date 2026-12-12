@@ -149,19 +149,15 @@ export async function POST(request: Request) {
         await prisma.event.create({ data: eventData });
       }
     } else if (type === 'web_vital') {
-      if (!site.collectWebVitals || !name) {
+      if (!site.collectWebVitals) {
         return new NextResponse(null, { status: 202, headers: corsHeaders });
       }
-      const metricValue = typeof value === 'number'
-        ? value
-        : typeof properties?.value === 'number'
-          ? properties.value
-          : Number(properties?.value ?? NaN);
-      if (!Number.isFinite(metricValue)) {
-        return NextResponse.json(
-          { error: 'Metric value is required' },
-          { status: 400, headers: corsHeaders }
-        );
+      if (!name?.trim()) {
+        return NextResponse.json({ error: 'Metric name is required' }, { status: 400, headers: corsHeaders });
+      }
+      const metricValue = value ?? properties?.value;
+      if (typeof metricValue !== 'number' || !Number.isFinite(metricValue) || metricValue < 0) {
+        return NextResponse.json({ error: 'Invalid metric value' }, { status: 400, headers: corsHeaders });
       }
       await prisma.webVital.create({
         data: {

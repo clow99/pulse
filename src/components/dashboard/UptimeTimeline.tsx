@@ -58,7 +58,7 @@ export function UptimeTimeline({ data }: UptimeTimelineProps) {
                 <div className="pulse-uptime-bar-tooltip">
                   <div style={{ fontWeight: 600, marginBottom: '0.125rem' }}>{point.date}</div>
                   <div style={{ color: 'var(--pulse-text-secondary)' }}>
-                    {point.uptimePercentage}% &middot; {point.avgResponseTime}ms
+                    {point.uptimePercentage}%{point.avgResponseTime !== null && ` · ${point.avgResponseTime}ms`}
                   </div>
                 </div>
               )}

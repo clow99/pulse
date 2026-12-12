@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { parseReportList } from '@/lib/report-catalog';
-import { getReportData, parseDateRange } from '@/lib/reports';
+import { exportPageBatches, getReportData, parseDateRange, type ReportKind } from '@/lib/reports';
 import { verifySiteAccess } from '@/lib/site-access';
 import { z } from 'zod';
 
@@ -10,6 +10,7 @@ const exportQuerySchema = z.object({
   from: z.string().min(1),
   to: z.string().min(1),
   reports: z.string().optional(),
+  preview: z.literal('true').optional(),
   format: z.enum(['json', 'csv']).optional().default('json'),
 });
 
@@ -38,48 +39,85 @@ export async function GET(request: Request) {
     }
 
     const reports = parseReportList(parsed.data.reports);
-    const data = Object.fromEntries(
-      await Promise.all(
-        reports.map(async (report) => [
-          report,
-          await getReportData(report, parsed.data.siteId, range),
-        ] as const)
-      )
-    );
-
-    if (parsed.data.format === 'csv') {
-      const csv = toCsv(data);
-      return new NextResponse(csv, {
-        headers: {
-          'Content-Type': 'text/csv; charset=utf-8',
-          'Content-Disposition': 'attachment; filename="pulse-export.csv"',
-        },
-      });
+    if (!reports.length) {
+      return NextResponse.json({ error: 'Choose valid reports.' }, { status: 400 });
     }
-
-    return NextResponse.json({
-      siteId: parsed.data.siteId,
-      range: {
-        from: range.fromDate.toISOString(),
-        to: range.toDate.toISOString(),
-      },
+    const { siteId, format, preview } = parsed.data;
+    const includePages = !preview && reports.includes('pages');
+    const data = Object.fromEntries(await Promise.all(
+      reports.filter((kind) => !includePages || kind !== 'pages')
+        .map(async (kind) => [kind, await getReportData(kind, siteId, range)] as const)
+    ));
+    const meta = {
+      siteId,
+      range: { from: range.fromDate.toISOString(), to: range.toDate.toISOString() },
       reports,
-      data,
+    };
+    if (format === 'json' && !includePages) return NextResponse.json({ ...meta, data });
+    const batches = includePages ? exportPageBatches(siteId, range) : null;
+    const parts = encodeExport(format, meta, data, batches);
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        const next = await parts.next();
+        if (next.done) controller.close();
+        else controller.enqueue(encoder.encode(next.value));
+      },
+      async cancel() { await parts.return(undefined); },
     });
+    return new NextResponse(stream, { headers: {
+      'Content-Type': format === 'csv' ? 'text/csv; charset=utf-8' : 'application/json; charset=utf-8',
+      'Content-Disposition': `attachment; filename="pulse-export.${format}"`,
+      'Cache-Control': 'private, no-store',
+    } });
   } catch {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
-function toCsv(data: Record<string, unknown>) {
-  const rows = [['report', 'section', 'metric', 'value']];
-  for (const [report, value] of Object.entries(data)) {
-    flattenCsv(report, '', value, rows);
+function csvLines(rows: string[][]) {
+  return rows.map((row) => row.map(escapeCsv).join(',')).join('\n') + '\n';
+}
+
+async function* encodeExport(
+  format: 'csv' | 'json',
+  meta: { siteId: string; range: { from: string; to: string }; reports: ReportKind[] },
+  data: Record<string, unknown>,
+  pages: ReturnType<typeof exportPageBatches> | null,
+) {
+  if (format === 'csv') {
+    const rows = [['report', 'section', 'metric', 'value']];
+    for (const [report, value] of Object.entries(data)) flattenCsv(report, '', value, rows);
+    yield csvLines(rows);
+  } else {
+    // All other reports are complete. Only the unbounded page list needs streaming.
+    const fields = Object.entries(data).map(([kind, value]) => `${JSON.stringify(kind)}:${JSON.stringify(value)},`).join('');
+    yield `${JSON.stringify(meta).slice(0, -1)},"data":{${fields}"pages":{"data":[`;
   }
-  return rows.map((row) => row.map(escapeCsv).join(',')).join('\n');
+  if (!pages) return;
+  let total = 0;
+  for await (const batch of pages) {
+    if (format === 'csv') {
+      const rows: string[][] = [];
+      batch.forEach((item, i) => flattenCsv('pages', `data[${total + i}]`, item, rows));
+      yield csvLines(rows);
+    } else {
+      yield (total ? ',' : '') + batch.map((item) => JSON.stringify(item)).join(',');
+    }
+    total += batch.length;
+  }
+  const info = { total, page: 1, limit: total };
+  if (format === 'csv') {
+    const rows: string[][] = [];
+    flattenCsv('pages', '', info, rows);
+    yield csvLines(rows);
+  } else {
+    yield `],${JSON.stringify(info).slice(1)}}}`;
+  }
 }
 
 function flattenCsv(report: string, path: string, value: unknown, rows: string[][]) {
+  if (value instanceof Date) value = value.toISOString();
   if (Array.isArray(value)) {
     value.forEach((item, index) => flattenCsv(report, `${path}[${index}]`, item, rows));
     return;

@@ -7,7 +7,7 @@ import type { UptimeSummary } from '@/types';
 
 interface UptimeSummaryCardProps {
   data: UptimeSummary | null;
-  siteId: string;
+  href: string;
   loading?: boolean;
   staticValues?: boolean;
 }
@@ -29,7 +29,7 @@ function formatTimeAgo(dateStr: string): string {
   return `${days}d ago`;
 }
 
-export function UptimeSummaryCard({ data, siteId, loading, staticValues = false }: UptimeSummaryCardProps) {
+export function UptimeSummaryCard({ data, href, loading, staticValues = false }: UptimeSummaryCardProps) {
   const status = data?.currentStatus ?? 'unknown';
   const config = STATUS_CONFIG[status];
 
@@ -46,7 +46,7 @@ export function UptimeSummaryCard({ data, siteId, loading, staticValues = false 
           <span className="pulse-uptime-summary-label">Uptime</span>
         </div>
         <Link
-          href={`/uptime?siteId=${siteId}`}
+          href={href}
           className="pulse-view-more"
         >
           View details
@@ -61,7 +61,7 @@ export function UptimeSummaryCard({ data, siteId, loading, staticValues = false 
         <div className="pulse-uptime-summary-body">
           <div className="pulse-uptime-summary-metric">
             <span className="pulse-uptime-summary-value">
-              {data && staticValues ? `${data.uptimePercentage.toFixed(2)}%` : data ? (
+              {data?.totalChecks && staticValues ? `${data.uptimePercentage.toFixed(2)}%` : data?.totalChecks ? (
                 <AnimatedCounter
                   value={data.uptimePercentage}
                   formatFn={(v) => `${v.toFixed(2)}%`}
@@ -71,14 +71,14 @@ export function UptimeSummaryCard({ data, siteId, loading, staticValues = false 
               )}
             </span>
             <span className="pulse-uptime-summary-status" style={{ color: config.color }}>
-              {config.label}
+              {data?.totalChecks ? `Last check · ${config.label}` : config.label}
             </span>
           </div>
           <div className="pulse-uptime-summary-details">
             <div className="pulse-uptime-summary-detail">
               <span className="pulse-uptime-summary-detail-label">Avg Response</span>
               <span className="pulse-uptime-summary-detail-value">
-                {data ? `${data.avgResponseTime}ms` : '--'}
+                {data?.avgResponseTime != null ? `${data.avgResponseTime}ms` : '--'}
               </span>
             </div>
             <div className="pulse-uptime-summary-detail">
@@ -88,7 +88,7 @@ export function UptimeSummaryCard({ data, siteId, loading, staticValues = false 
               </span>
             </div>
             <div className="pulse-uptime-summary-detail">
-              <span className="pulse-uptime-summary-detail-label">Checks (30d)</span>
+              <span className="pulse-uptime-summary-detail-label">Checks</span>
               <span className="pulse-uptime-summary-detail-value">
                 {data ? data.totalChecks.toLocaleString() : '--'}
               </span>

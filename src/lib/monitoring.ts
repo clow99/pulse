@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'crypto';
 import tls from 'tls';
 import { isIP } from 'net';
-import type { Monitor, Prisma, UptimeCheck } from '@prisma/client';
+import { nextAlertState } from './uptime-alerts';
+import type { Monitor, Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { assertSafeHttpUrl, resolveSafeHttpUrl, safeFetch } from './safe-fetch';
 import { sendNotification, type NotificationPayload } from './notifications';
@@ -20,7 +21,7 @@ interface MonitorResult {
   statusCode: number | null;
   responseTime: number | null;
   error: string | null;
-  metadata: Prisma.InputJsonValue;
+  metadata: Prisma.InputJsonObject;
 }
 
 const HEARTBEAT_PREFIX = 'pulse_hb_';
@@ -207,27 +208,7 @@ export async function executeMonitor(monitorId: string) {
     };
   }
 
-  const site = monitor.service.sites[0] ?? null;
-  const check = await prisma.uptimeCheck.create({
-    data: {
-      siteId: site?.id ?? null,
-      monitorId: monitor.id,
-      statusCode: result.statusCode,
-      responseTime: result.responseTime,
-      isUp: result.isUp,
-      error: result.error,
-      metadata: result.metadata,
-    },
-  });
-  await prisma.monitor.update({
-    where: { id: monitor.id },
-    data: { nextRunAt: new Date(Date.now() + monitor.intervalSeconds * 1000) },
-  });
-  await handleMonitorAlert(monitor, check, {
-    id: site?.id ?? monitor.service.id,
-    name: site?.name ?? monitor.service.name,
-    domain: site?.domain ?? monitor.service.environment.project.name,
-  });
+  const check = await saveCheck(monitor, result, new Date(Date.now() + monitor.intervalSeconds * 1000));
   return { monitorId: monitor.id, ...result, checkedAt: check.checkedAt };
 }
 
@@ -238,25 +219,11 @@ export async function recordHeartbeat(secret: string, failed = false) {
   });
   if (!monitor || monitor.type !== 'heartbeat' || !monitor.enabled) return null;
   const now = new Date();
-  const site = monitor.service.sites[0] ?? null;
-  const check = await prisma.uptimeCheck.create({
-    data: {
-      monitorId: monitor.id,
-      siteId: site?.id ?? null,
-      isUp: !failed,
-      error: failed ? 'Heartbeat explicitly reported failure' : null,
-      metadata: { type: 'heartbeat', reported: true },
-    },
-  });
-  await prisma.monitor.update({
-    where: { id: monitor.id },
-    data: { lastSeenAt: now, nextRunAt: new Date(now.getTime() + (monitor.intervalSeconds + monitor.graceSeconds) * 1000) },
-  });
-  await handleMonitorAlert(monitor, check, {
-    id: site?.id ?? monitor.service.id,
-    name: site?.name ?? monitor.service.name,
-    domain: site?.domain ?? monitor.service.environment.project.name,
-  });
+  await saveCheck(monitor, {
+    isUp: !failed, responseTime: null, statusCode: null,
+    error: failed ? 'Heartbeat explicitly reported failure' : null,
+    metadata: { type: 'heartbeat', reported: true },
+  }, new Date(now.getTime() + (monitor.intervalSeconds + monitor.graceSeconds) * 1000), now);
   return { monitorId: monitor.id, status: failed ? 'failed' : 'ok', receivedAt: now.toISOString() };
 }
 
@@ -273,80 +240,83 @@ export async function runDueMonitors(now = new Date()) {
   return results.filter(Boolean);
 }
 
-async function handleMonitorAlert(
-  monitor: Monitor,
-  check: UptimeCheck,
-  site: NotificationPayload['site']
-) {
-  const rules = await prisma.alertRule.findMany({
-    where: {
-      enabled: true,
-      OR: [{ monitorId: monitor.id }, ...(check.siteId ? [{ siteId: check.siteId }] : [])],
-    },
-    include: { notificationChannel: true },
-  });
-  const failureThreshold = Math.min(2, ...rules.map((rule) => rule.consecutiveFailures));
-  const recoveryThreshold = Math.min(1, ...rules.map((rule) => rule.recoveryChecks));
-  const openIncident = await prisma.incident.findFirst({
-    where: { monitorId: monitor.id, status: 'open' },
-    orderBy: { startedAt: 'desc' },
-  });
-  const recentChecks = await prisma.uptimeCheck.findMany({
-    where: { monitorId: monitor.id },
-    orderBy: { checkedAt: 'desc' },
-    take: check.isUp ? recoveryThreshold : failureThreshold,
-  });
+type MonitoredService = {
+  id: string;
+  name: string;
+  sites: NotificationPayload['site'][];
+  environment: { project: { name: string } };
+};
 
-  if (!check.isUp && !openIncident && recentChecks.length >= failureThreshold && recentChecks.every((item) => !item.isUp)) {
-    const incident = await prisma.incident.create({
+async function saveCheck(
+  monitor: Monitor & { service: MonitoredService },
+  result: MonitorResult,
+  nextRunAt: Date,
+  lastSeenAt?: Date,
+) {
+  const site = monitor.service.sites[0];
+  const { check, incident, channels } = await prisma.$transaction(async (tx) => {
+    // Updating the monitor first serializes checks for this monitor. Do all network I/O outside the lock.
+    await tx.monitor.update({ where: { id: monitor.id }, data: { nextRunAt, lastSeenAt } });
+    const rules = await tx.alertRule.findMany({
+      where: {
+        enabled: true,
+        OR: [{ monitorId: monitor.id }, ...(site ? [{ siteId: site.id, monitorId: null }] : [])],
+      },
+      include: { notificationChannel: true },
+    });
+    const current = await tx.incident.findFirst({
+      where: { monitorId: monitor.id, status: 'open' },
+      orderBy: { startedAt: 'desc' },
+    });
+    const previous = await tx.uptimeCheck.findMany({
+      where: { monitorId: monitor.id },
+      orderBy: [{ checkedAt: 'desc' }, { id: 'desc' }],
+      select: { isUp: true, metadata: true, checkedAt: true },
+      take: 9, // Up to ten checks per rule, including the incoming one.
+    });
+    const state = nextAlertState(rules, previous, result.isUp, !!current);
+    const checkedAt = new Date(Math.max(Date.now(), (previous[0]?.checkedAt.getTime() ?? 0) + 1));
+    const check = await tx.uptimeCheck.create({
       data: {
-        monitorId: monitor.id,
-        siteId: check.siteId,
-        status: 'open',
-        title: `${monitor.name} is failing`,
-        description: check.error,
-        lastNotifiedAt: new Date(),
+        ...result, monitorId: monitor.id, siteId: site?.id ?? null, checkedAt,
+        metadata: { ...result.metadata, activeAlertRules: state.active },
       },
     });
-    await notify(rules, {
-      event: 'incident.opened',
-      site,
+    const channels = new Map(rules
+      .filter((rule) => state.changed.includes(rule.id))
+      .map((rule) => [rule.notificationChannelId, rule.notificationChannel]));
+    const lastNotifiedAt = channels.size ? checkedAt : undefined;
+    let incident = current;
+    if (!current && state.open) {
+      incident = await tx.incident.create({
+        data: {
+          monitorId: monitor.id, siteId: check.siteId, status: 'open', startedAt: checkedAt,
+          title: `${monitor.name} is failing`, description: check.error, lastNotifiedAt,
+        },
+      });
+    } else if (current && (!state.open || lastNotifiedAt)) {
+      incident = await tx.incident.update({
+        where: { id: current.id },
+        data: state.open ? { lastNotifiedAt } : { status: 'resolved', resolvedAt: checkedAt, lastNotifiedAt },
+      });
+    }
+    return { check, incident, channels };
+  });
+
+  if (incident && channels.size) {
+    const payload: NotificationPayload = {
+      event: check.isUp ? 'incident.resolved' : 'incident.opened',
+      site: site ? { id: site.id, name: site.name, domain: site.domain } : {
+        id: monitor.service.id, name: monitor.service.name, domain: monitor.service.environment.project.name,
+      },
       incident: {
-        id: incident.id,
-        title: incident.title,
-        description: incident.description,
-        status: 'open',
-        startedAt: incident.startedAt.toISOString(),
-        resolvedAt: null,
+        id: incident.id, title: check.isUp ? `${monitor.name} recovered` : incident.title,
+        description: incident.description, status: check.isUp ? 'resolved' : 'open',
+        startedAt: incident.startedAt.toISOString(), resolvedAt: check.isUp ? check.checkedAt.toISOString() : null,
       },
       check: { statusCode: check.statusCode, responseTime: check.responseTime, error: check.error },
-    });
+    };
+    await Promise.allSettled(Array.from(channels.values(), (channel) => sendNotification(channel, payload)));
   }
-
-  if (check.isUp && openIncident && recentChecks.length >= recoveryThreshold && recentChecks.every((item) => item.isUp)) {
-    const incident = await prisma.incident.update({
-      where: { id: openIncident.id },
-      data: { status: 'resolved', resolvedAt: new Date(), lastNotifiedAt: new Date() },
-    });
-    await notify(rules, {
-      event: 'incident.resolved',
-      site,
-      incident: {
-        id: incident.id,
-        title: `${monitor.name} recovered`,
-        description: incident.description,
-        status: 'resolved',
-        startedAt: incident.startedAt.toISOString(),
-        resolvedAt: incident.resolvedAt?.toISOString() ?? null,
-      },
-      check: { statusCode: check.statusCode, responseTime: check.responseTime, error: check.error },
-    });
-  }
-}
-
-async function notify(
-  rules: Array<{ notificationChannel: Parameters<typeof sendNotification>[0] }>,
-  payload: NotificationPayload
-) {
-  await Promise.allSettled(rules.map((rule) => sendNotification(rule.notificationChannel, payload)));
+  return check;
 }

@@ -4,9 +4,10 @@ import { prisma } from '@/lib/prisma';
 import { createSiteSchema } from '@/lib/validation';
 import { generateSiteToken } from '@/lib/tokens';
 import type { SessionUser } from '@/types';
+import { defaultSiteCheck, siteMonitors, siteServiceSelect } from '@/lib/site-monitors';
 import { generateSlug } from '@/lib/slugify';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
@@ -23,35 +24,28 @@ export async function GET() {
       return NextResponse.json([]);
     }
 
-    const orgIds = memberships.map((m) => m.orgId);
+    const requestedOrg = new URL(request.url).searchParams.get('orgId');
+    const orgIds = memberships.map((m) => m.orgId).filter((id) => !requestedOrg || id === requestedOrg);
     const sites = await prisma.site.findMany({
       where: { orgId: { in: orgIds } },
+      include: { service: { select: siteServiceSelect } },
       orderBy: { createdAt: 'desc' },
     });
 
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-    const sitesWithStats = await Promise.all(
-      sites.map(async (site) => {
-        const pageviewCount = await prisma.pageview.count({
-          where: {
-            siteId: site.id,
-            timestamp: { gte: thirtyDaysAgo, lte: now },
-          },
-        });
-        return {
-          id: site.id,
-          name: site.name,
-          domain: site.domain,
-          token: site.token,
-          active: site.active,
-          collectWebVitals: site.collectWebVitals,
-          createdAt: site.createdAt.toISOString(),
-          pageviewCount,
-        };
-      })
-    );
+    const counts = await prisma.pageview.groupBy({
+      by: ['siteId'],
+      where: { siteId: { in: sites.map((site) => site.id) }, timestamp: { gte: thirtyDaysAgo, lte: now } },
+      _count: { id: true },
+    });
+    const totals = new Map(counts.map((row) => [row.siteId, row._count.id]));
+    const sitesWithStats = sites.map((site) => ({
+      id: site.id, name: site.name, domain: site.domain, token: site.token,
+      active: site.active, collectWebVitals: site.collectWebVitals, monitors: siteMonitors(site),
+      createdAt: site.createdAt.toISOString(), pageviewCount: totals.get(site.id) ?? 0,
+    }));
 
     return NextResponse.json(sitesWithStats);
   } catch {
@@ -123,7 +117,7 @@ export async function POST(request: Request) {
           serviceId: service.id,
           name: `${parsed.data.name} HTTP`,
           type: 'http',
-          config: { url: `https://${parsed.data.domain}`, method: 'HEAD', expectedStatusMin: 200, expectedStatusMax: 399 },
+          config: defaultSiteCheck(createdSite),
           nextRunAt: new Date(),
         },
       });
