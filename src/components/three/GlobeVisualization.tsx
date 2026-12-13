@@ -69,8 +69,8 @@ function slerpPoints(
   return points;
 }
 
-const startColor = new THREE.Color('#0ea5e9');
-const endColor = new THREE.Color('#22c55e');
+const startColor = new THREE.Color('#ff8a52');
+const endColor = new THREE.Color('#c3a6ff');
 
 function createArcLineData(radius: number, count: number) {
   const arcs: { points: [number, number, number][]; colors: [number, number, number][] }[] = [];
@@ -118,7 +118,7 @@ export function Globe() {
       <mesh>
         <icosahedronGeometry args={[RADIUS, 2]} />
         <meshBasicMaterial
-          color="#0ea5e9"
+          color="#ff8a52"
           wireframe
           transparent
           opacity={0.15}
@@ -127,7 +127,7 @@ export function Globe() {
       <Points positions={pointPositions} stride={3}>
         <pointsMaterial
           size={0.015}
-          color="#8888ff"
+          color="#ffd1b7"
           transparent
           opacity={0.6}
           sizeAttenuation

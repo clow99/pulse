@@ -42,7 +42,7 @@ export default function PricingPage() {
     <PreviewPageFrame>
       <section className={shared.hero} aria-labelledby="pricing-title">
         <p className={shared.kicker}>Pricing &amp; availability</p>
-        <h1 id="pricing-title" className={shared.title}>Two ways to evaluate Pulse.</h1>
+        <h1 id="pricing-title" className={shared.title}>Two ways to <em>evaluate Pulse.</em></h1>
         <p className={shared.lede}>
           Invited teams can evaluate a hosted workspace or run Pulse on their own
           infrastructure. Scope, capacity, support and future pricing are reviewed

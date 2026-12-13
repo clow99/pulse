@@ -1,8 +1,8 @@
 export const chartColors = {
-  blue: '#85cfff',
-  mint: '#6ad8bc',
-  grid: '#2c4051',
-  label: '#a9bdcd',
+  pageviews: 'var(--pulse-pageviews)',
+  visitors: 'var(--pulse-visitors)',
+  grid: 'var(--pulse-border)',
+  label: 'var(--pulse-text-muted)',
 };
 
 export const chartAxis = {
@@ -14,13 +14,13 @@ export const chartAxis = {
 
 export const chartTooltip = {
   contentStyle: {
-    backgroundColor: '#132332',
-    border: '1px solid #3c5468',
+    backgroundColor: 'var(--pulse-bg-raised)',
+    border: '1px solid var(--pulse-border-strong)',
     borderRadius: 8,
-    color: '#eff7ff',
+    color: 'var(--pulse-text-primary)',
     fontSize: 13,
   },
-  itemStyle: { color: '#d6e5f1' },
+  itemStyle: { color: 'var(--pulse-text-body)' },
 };
 
 const dayLabel = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });

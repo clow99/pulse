@@ -21,7 +21,7 @@ export default function DemoPage() {
       <section className={shared.heroSplit} aria-labelledby="access-title">
         <div className={shared.heroCopy}>
           <p className={shared.kicker}>Private preview</p>
-          <h1 className={shared.title} id="access-title">Access by invitation.</h1>
+          <h1 className={shared.title} id="access-title">Access by <em>invitation.</em></h1>
           <p className={shared.lede}>
             Invited teams can evaluate Pulse in a hosted or self-managed workspace.
             Sign in with your invited account. The public product tour uses

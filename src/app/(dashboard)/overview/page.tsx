@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { formatAmount, type CurrencyTotal } from '@/lib/revenue';
 import { format, parseISO } from 'date-fns';
@@ -79,7 +79,19 @@ export default function OverviewPage() {
   const reportParams = new URLSearchParams({ siteId, ...range });
   const href = (path: string) =>
     `/${path}?${new URLSearchParams({ siteId, from, to })}`;
-  const period = `${format(parseISO(from), 'MMM d')} – ${format(parseISO(to), 'MMM d, yyyy')}`;
+  const startDate = parseISO(from);
+  const endDate = parseISO(to);
+  const sameYear = startDate.getFullYear() === endDate.getFullYear();
+  const sameMonth = sameYear && startDate.getMonth() === endDate.getMonth();
+  const period = from === to
+    ? format(startDate, 'MMM d, yyyy')
+    : `${format(startDate, sameYear ? 'MMM d' : 'MMM d, yyyy')} – ${format(endDate, sameMonth ? 'd, yyyy' : 'MMM d, yyyy')}`;
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const rangeButton = useRef<HTMLButtonElement>(null);
+  function closeRange() {
+    setRangeOpen(false);
+    rangeButton.current?.focus();
+  }
 
   useEffect(() => {
     if (!siteId) return;
@@ -168,6 +180,7 @@ export default function OverviewPage() {
   }
 
   const data = report?.overview;
+  const referrers = data?.topReferrers.slice(0, 5) ?? [];
   const stats: StatItem[] = data
     ? [
         {
@@ -187,7 +200,7 @@ export default function OverviewPage() {
           value: data.stats.avgPagesPerVisit,
           change: 0,
           hideChange: true,
-          formatFn: (n) => n.toFixed(1),
+          formatFn: (n) => n.toFixed(2),
           detail: 'Pages explored per visit',
         },
         {
@@ -203,25 +216,54 @@ export default function OverviewPage() {
 
   return (
     <div className="pulse-page pulse-overview-page">
-      <header className="pulse-overview-heading">
-        <div>
+      <header
+        className="pulse-overview-heading"
+        onKeyDown={(event) => {
+          if (rangeOpen && event.key === 'Escape' && !event.defaultPrevented) {
+            closeRange();
+          }
+        }}
+      >
+        <div className="pulse-overview-title">
           <h1>Overview</h1>
-          <p className="pulse-overview-subtitle">
-            {site ? (
-              <>
-                <strong>{site.name || site.domain}</strong>
-                <span className="pulse-subtitle-divider">/</span>
-                {period}
-              </>
-            ) : (
-              'Connect your first website to start exploring your analytics.'
-            )}
-          </p>
+          {siteId && (
+            <span className="pulse-update-time" role="status">
+              {loading ? 'Updating…' : error ? 'Unavailable' : `Updated ${updated}`}
+            </span>
+          )}
         </div>
         {siteId && (
-          <div className="pulse-overview-actions">
+          <>
             <button
-              className="pulse-action-button"
+              type="button"
+              className="pulse-action-button pulse-date-toggle"
+              ref={rangeButton}
+              aria-expanded={rangeOpen}
+              aria-controls="overview-range"
+              aria-label={`Reporting period, ${period}`}
+              onClick={() => setRangeOpen(!rangeOpen)}
+            >
+              <DashboardIcon name="calendar" />
+              {period}
+            </button>
+            <div id="overview-range" hidden={!rangeOpen}>
+              {rangeOpen && (
+                <DateRangePicker
+                  from={from}
+                  to={to}
+                  showSummary={false}
+                  onChange={(start, end) => {
+                    setRange(start, end);
+                    closeRange();
+                  }}
+                />
+              )}
+            </div>
+            <button
+              type="button"
+              className="pulse-icon-button"
+              aria-label="Refresh report"
+              title="Refresh report"
               disabled={loading}
               onClick={() => setRefresh((n) => n + 1)}
             >
@@ -229,17 +271,19 @@ export default function OverviewPage() {
                 name="refresh"
                 className={loading ? 'pulse-is-spinning' : ''}
               />
-              Refresh
             </button>
             <button
+              type="button"
               className="pulse-action-button primary"
+              aria-label={exporting ? 'Exporting…' : 'Export CSV'}
+              title="Export CSV"
               disabled={!report || loading || exporting}
               onClick={exportReport}
             >
               <DashboardIcon name="download" />
-              {exporting ? 'Exporting…' : 'Export CSV'}
+              <span>{exporting ? 'Exporting…' : 'CSV'}</span>
             </button>
-          </div>
+          </>
         )}
       </header>
 
@@ -258,16 +302,6 @@ export default function OverviewPage() {
         </section>
       ) : (
         <>
-          <div className="pulse-overview-toolbar">
-            <DateRangePicker from={from} to={to} onChange={setRange} showSummary={false} />
-            <span className="pulse-update-time" role="status">
-              {loading
-                ? 'Updating report…'
-                : error
-                  ? 'Report unavailable'
-                  : `Updated ${updated}`}
-            </span>
-          </div>
           {exportError?.key === key && (
             <div className="pulse-report-notice" role="alert">
               {exportError.message}
@@ -321,76 +355,27 @@ export default function OverviewPage() {
                   className="pulse-overview-metrics"
                   staticValues
                 />
-                <div className="pulse-overview-primary-grid">
-                  <section
-                    className="pulse-chart-container pulse-traffic-card"
-                    aria-labelledby="traffic-title"
-                  >
-                    {data.timeseries.length && data.stats.pageviews > 0 ? (
-                      <TrafficHistory data={data.timeseries} />
-                    ) : (
-                      <div className="pulse-inline-empty">
-                        <DashboardIcon name="overview" width={30} height={30} />
-                        <h2 id="traffic-title">No traffic in this period</h2>
-                        <p>
-                          Try a wider date range, or check that your tracking
-                          script is installed.
-                        </p>
-                        <Link href="/settings/sites">
-                          Check tracker setup
-                          <DashboardIcon name="arrow" />
-                        </Link>
-                      </div>
-                    )}
-                    <div className="pulse-traffic-footer">
-                      <Link href={href('acquisition')}>
-                        Explore acquisition
+                <section
+                  className="pulse-chart-container pulse-traffic-card"
+                  aria-labelledby="traffic-title"
+                >
+                  {data.timeseries.length && data.stats.pageviews > 0 ? (
+                    <TrafficHistory data={data.timeseries} />
+                  ) : (
+                    <div className="pulse-inline-empty">
+                      <DashboardIcon name="overview" width={30} height={30} />
+                      <h2 id="traffic-title">No traffic in this period</h2>
+                      <p>
+                        Try a wider date range, or check that your tracking
+                        script is installed.
+                      </p>
+                      <Link href="/settings/sites">
+                        Check tracker setup
                         <DashboardIcon name="arrow" />
                       </Link>
                     </div>
-                  </section>
-                  <aside className="pulse-overview-side">
-                    <UptimeSummaryCard
-                      data={report.uptime}
-                      href={href('uptime')}
-                      staticValues
-                    />
-                    <section
-                      className="pulse-overview-signals"
-                      aria-labelledby="signals-title"
-                    >
-                      <div className="pulse-panel-heading">
-                        <h2 id="signals-title">Engagement</h2>
-                        <DashboardIcon name="events" />
-                      </div>
-                      <div className="pulse-signal-row">
-                        <span>Tracked events</span>
-                        <strong>
-                          {report.events
-                            ?.reduce((sum, event) => sum + event.count, 0)
-                            .toLocaleString() ?? 'Unavailable'}
-                        </strong>
-                      </div>
-                      <div className="pulse-signal-row">
-                        <span>Avg. session</span>
-                        <strong>
-                          {Math.floor(data.stats.avgSessionDuration / 60)}m{' '}
-                          {Math.floor(data.stats.avgSessionDuration % 60)}s
-                        </strong>
-                      </div>
-                      {report.revenue?.byCurrency.map((row) => (
-                        <div className="pulse-signal-row" key={row.currency}>
-                          <span>Revenue</span>
-                          <strong>{formatAmount(row.currency, row.totalRevenue)}</strong>
-                        </div>
-                      ))}
-                      <Link href={href('events')}>
-                        Explore events
-                        <DashboardIcon name="arrow" />
-                      </Link>
-                    </section>
-                  </aside>
-                </div>
+                  )}
+                </section>
                 <div className="pulse-overview-breakdowns">
                   <section className="pulse-chart-container">
                     <div className="pulse-panel-heading">
@@ -399,7 +384,7 @@ export default function OverviewPage() {
                       </div>
                       <Link href={href('pages')} aria-label="View all pages">
                         View all
-                        <DashboardIcon name="arrow" />
+                        <DashboardIcon name="arrowUpRight" />
                       </Link>
                     </div>
                     <div
@@ -444,9 +429,16 @@ export default function OverviewPage() {
                       </div>
                       <Link href={href('acquisition')} aria-label="View all referrers">
                         View all
-                        <DashboardIcon name="arrow" />
+                        <DashboardIcon name="arrowUpRight" />
                       </Link>
                     </div>
+                    {referrers.some((row) => row.percentage > 0) && (
+                      <div className="pulse-source-share" aria-hidden="true">
+                        {referrers.map((row) => (
+                          <span key={row.referrer} style={{ width: `${row.percentage}%` }} />
+                        ))}
+                      </div>
+                    )}
                     <div
                       className="pulse-overview-table-scroll"
                       role="region"
@@ -462,10 +454,10 @@ export default function OverviewPage() {
                           </tr>
                         </thead>
                         <tbody>
-                          {data.topReferrers.slice(0, 5).map((referrer) => (
+                          {referrers.map((referrer) => (
                             <tr key={referrer.referrer}>
                               <th scope="row">
-                                <span title={referrer.referrer}>
+                                <span className="pulse-source" title={referrer.referrer}>
                                   {referrer.referrer || 'Direct / unknown'}
                                 </span>
                               </th>
@@ -484,6 +476,46 @@ export default function OverviewPage() {
                     </div>
                   </section>
                 </div>
+                <aside className="pulse-overview-side">
+                  <UptimeSummaryCard
+                    data={report.uptime}
+                    href={href('uptime')}
+                  />
+                  <section
+                    className="pulse-overview-signals"
+                    aria-labelledby="signals-title"
+                  >
+                    <div className="pulse-panel-heading">
+                      <h2 id="signals-title">Engagement</h2>
+                      <DashboardIcon name="events" />
+                    </div>
+                    <div className="pulse-signal-row">
+                      <span>Tracked events</span>
+                      <strong>
+                        {report.events
+                          ?.reduce((sum, event) => sum + event.count, 0)
+                          .toLocaleString() ?? 'Unavailable'}
+                      </strong>
+                    </div>
+                    <div className="pulse-signal-row">
+                      <span>Avg. session</span>
+                      <strong>
+                        {Math.floor(data.stats.avgSessionDuration / 60)}m{' '}
+                        {Math.floor(data.stats.avgSessionDuration % 60)}s
+                      </strong>
+                    </div>
+                    {report.revenue?.byCurrency.map((row) => (
+                      <div className="pulse-signal-row" key={row.currency}>
+                        <span>Revenue</span>
+                        <strong>{formatAmount(row.currency, row.totalRevenue)}</strong>
+                      </div>
+                    ))}
+                    <Link href={href('events')}>
+                      Explore events
+                      <DashboardIcon name="arrow" />
+                    </Link>
+                  </section>
+                </aside>
                 {!!report.insights?.length && (
                   <section className="pulse-overview-insights">
                     <div className="pulse-panel-heading">

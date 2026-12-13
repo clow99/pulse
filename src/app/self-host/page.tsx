@@ -69,7 +69,7 @@ export default function SelfHostPage() {
       <section className={shared.heroSplit} aria-labelledby="hosting-title">
         <div className={shared.heroCopy}>
           <p className={shared.kicker}>Self-hosting · In development</p>
-          <h1 id="hosting-title" className={shared.title}>Run Pulse on your infrastructure.</h1>
+          <h1 id="hosting-title" className={shared.title}>Run Pulse on your <em>infrastructure.</em></h1>
           <p className={shared.lede}>
             The planned self-managed release pairs a Docker application with
             PostgreSQL. Your team controls the domain, database and job schedule.

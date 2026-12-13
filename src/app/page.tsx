@@ -97,16 +97,15 @@ export default function LandingPage() {
                 <em>in focus.</em>
               </h1>
               <p className={styles.heroDescription}>
-                See where visitors come from, what they do, and how your site holds up. Bring
-                traffic, conversions, and uptime into one workspace.
+                See where visitors come from, what they do, and how your site holds up.
               </p>
               <div className={styles.heroActions}>
                 <a href="#product" className={styles.primaryButton}>
-                  Explore the reports <DashboardIcon name="arrow" width={17} height={17} />
+                  Explore reports <DashboardIcon name="arrow" width={18} height={18} />
                 </a>
-                <Link href="/demo" className={styles.textLink}>
-                  Preview access <span aria-hidden="true">↗</span>
-                </Link>
+                <a href="#privacy" className={styles.textLink}>
+                  <DashboardIcon name="privacy" width={17} height={17} /> How it works
+                </a>
               </div>
             </div>
             <ProductTour />

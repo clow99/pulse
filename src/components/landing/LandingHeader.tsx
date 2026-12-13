@@ -30,7 +30,7 @@ export function LandingHeader() {
             Sign in
           </Link>
           <Link href="/demo" className={styles.headerCta}>
-            Preview access <DashboardIcon name="arrow" width={15} height={15} />
+            Preview access <DashboardIcon name="arrowUpRight" width={15} height={15} />
           </Link>
         </div>
         <MobileMenu links={navLinks} />

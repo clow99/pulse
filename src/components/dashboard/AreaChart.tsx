@@ -1,5 +1,6 @@
 'use client';
 
+import { useReducedMotion } from 'framer-motion';
 import { FadeIn } from '@/components/motion';
 import { chartAxis, chartColors, chartTooltip, formatChartDate } from './chart-theme';
 import { useId } from 'react';
@@ -24,6 +25,7 @@ interface AreaChartProps {
   height?: number;
   ariaLabel?: string;
   staticRender?: boolean;
+  hiddenSeries?: 'pageviews' | 'visitors' | null;
 }
 
 const defaultFormat = (n: number) => n.toLocaleString();
@@ -33,7 +35,9 @@ export function AreaChart({
   height = 320,
   ariaLabel = 'Visitors and pageviews over time',
   staticRender = false,
+  hiddenSeries,
 }: AreaChartProps) {
+  const reducedMotion = useReducedMotion();
   const gradientId = useId().replace(/:/g, '');
   const chart = (
       <div
@@ -46,20 +50,21 @@ export function AreaChart({
           <RechartsAreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id={`${gradientId}-pageviews`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={chartColors.blue} stopOpacity={0.2} />
-                <stop offset="100%" stopColor={chartColors.blue} stopOpacity={0} />
+                <stop offset="0%" stopColor={chartColors.pageviews} stopOpacity={0.33} />
+                <stop offset="100%" stopColor={chartColors.pageviews} stopOpacity={0} />
               </linearGradient>
               <linearGradient id={`${gradientId}-visitors`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={chartColors.mint} stopOpacity={0.2} />
-                <stop offset="100%" stopColor={chartColors.mint} stopOpacity={0} />
+                <stop offset="0%" stopColor={chartColors.visitors} stopOpacity={0.07} />
+                <stop offset="100%" stopColor={chartColors.visitors} stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 5" stroke={chartColors.grid} vertical={false} />
+            <CartesianGrid stroke={chartColors.grid} vertical={false} />
             <XAxis
               dataKey="date"
               {...chartAxis}
               tickFormatter={formatChartDate}
-              minTickGap={24}
+              interval="preserveStartEnd"
+              minTickGap={34}
             />
             <YAxis
               {...chartAxis}
@@ -74,27 +79,29 @@ export function AreaChart({
             <Area
               type="monotone"
               dataKey="pageviews"
+              hide={hiddenSeries === 'pageviews'}
               name="Pageviews"
-              stroke={chartColors.blue}
+              stroke={chartColors.pageviews}
               fill={`url(#${gradientId}-pageviews)`}
               dot={data.length === 1}
-              isAnimationActive={!staticRender}
+              isAnimationActive={!staticRender && !reducedMotion}
               strokeWidth={2.5}
             />
             <Area
               type="monotone"
               dataKey="visitors"
+              hide={hiddenSeries === 'visitors'}
               name="Visitors"
-              stroke={chartColors.mint}
+              stroke={chartColors.visitors}
               fill={`url(#${gradientId}-visitors)`}
-              dot={data.length === 1}
-              isAnimationActive={!staticRender}
-              strokeWidth={2.5}
+              dot={data.length <= 31 ? { r: 2.25, fill: chartColors.visitors, strokeWidth: 0 } : false}
+              isAnimationActive={!staticRender && !reducedMotion}
+              strokeWidth={2}
             />
           </RechartsAreaChart>
         </ResponsiveContainer>
       </div>
   );
 
-  return staticRender ? chart : <FadeIn>{chart}</FadeIn>;
+  return staticRender || reducedMotion ? chart : <FadeIn>{chart}</FadeIn>;
 }

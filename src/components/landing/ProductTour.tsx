@@ -6,9 +6,9 @@ import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
 import styles from './landing.module.css';
 
 const views = {
-  overview: { label: 'Overview', icon: 'overview' },
-  acquisition: { label: 'Acquisition', icon: 'acquisition' },
-  uptime: { label: 'Uptime', icon: 'uptime' },
+  overview: 'Overview',
+  acquisition: 'Acquisition',
+  uptime: 'Uptime',
 };
 
 const format = (value: number) => value.toLocaleString('en-US');
@@ -58,8 +58,7 @@ export function ProductTour() {
               tabs.current[next]?.focus();
             }}
           >
-            <DashboardIcon name={views[key].icon} width={15} height={15} />
-            {views[key].label}
+            {views[key]}
           </button>
         ))}
       </div>
@@ -101,7 +100,21 @@ function Metric({ label, value, detail }: { label: string; value: string; detail
   );
 }
 
-const series = ['visitors', 'pageviews'] as const;
+const series = ['pageviews', 'visitors'] as const;
+
+// A monotone cubic keeps each daily high and low at the measured value.
+function trafficPath(values: number[], x: (index: number) => number) {
+  const slopes = values.slice(1).map((y, i) => y - values[i]);
+  const tangents = values.map((_, i) => {
+    const before = slopes[i - 1] ?? slopes[i];
+    const after = slopes[i] ?? before;
+    return before * after > 0 ? 2 * before * after / (before + after) : 0;
+  });
+  return values.slice(1).reduce((path, y, i) => {
+    const step = (x(i + 1) - x(i)) / 3;
+    return path + ` C${x(i) + step} ${values[i] + tangents[i] / 3} ${x(i + 1) - step} ${y - tangents[i + 1] / 3} ${x(i + 1)} ${y}`;
+  }, `M${x(0)} ${values[0]}`);
+}
 
 function TrafficPreview() {
   const id = useId();
@@ -117,21 +130,21 @@ function TrafficPreview() {
     ) * 1000;
   const getX = (index: number) => 1 + (index * 518) / (data.length - 1);
   const getY = (value: number) => 116 - (value / max) * 110;
-  const points = (key: (typeof series)[number]) =>
-    data.map((point, index) => `${getX(index)},${getY(point[key])}`).join(' ');
+  const path = (key: (typeof series)[number]) =>
+    trafficPath(data.map((point) => getY(point[key])), getX);
 
   return (
     <>
-      <ReportHeader title="Traffic overview" />
+      <h2 className={styles.metricCaption}>Unique visitors</h2>
       <div className={styles.featuredMetric}>
         <strong>{DEMO_SNAPSHOT.overview.metrics[0].value}</strong>
         <span className={styles.change} aria-label="Up 18.6 percent versus prior period">
           ↗ 18.6%
         </span>
       </div>
-      <p className={styles.metricCaption}>Unique visitors</p>
       <figure className={styles.trafficFigure}>
         <div className={styles.chartHeader}>
+          <span>{DEMO_SNAPSHOT.period}</span>
           <div className={styles.chartControls} role="group" aria-label="Chart series">
             {series.map((key) => {
               const other = key === 'visitors' ? 'pageviews' : 'visitors';
@@ -167,8 +180,8 @@ function TrafficPreview() {
             >
               <defs>
                 <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#82cef9" stopOpacity=".42" />
-                  <stop offset="1" stopColor="#82cef9" stopOpacity=".02" />
+                  <stop offset="0" stopColor="var(--pulse-pageviews)" stopOpacity=".38" />
+                  <stop offset="1" stopColor="var(--pulse-pageviews)" stopOpacity=".01" />
                 </linearGradient>
               </defs>
               {[6, 61, 116].map((y) => (
@@ -178,29 +191,34 @@ function TrafficPreview() {
                   x2="520"
                   y1={y}
                   y2={y}
-                  stroke="#344556"
-                  strokeDasharray="2 5"
+                  stroke="var(--pulse-bg-hover)"
                 />
               ))}
               {visible.pageviews && (
-                <polygon
-                  points={`1,116 ${points('pageviews')} 519,116`}
+                <path
+                  d={`${path('pageviews')} V116 H1 Z`}
                   fill={`url(#${id}-fill)`}
                 />
               )}
               {series
                 .filter((key) => visible[key])
                 .map((key) => (
-                  <polyline
+                  <path
                     key={key}
-                    points={points(key)}
+                    d={path(key)}
                     fill="none"
-                    stroke={key === 'visitors' ? '#85dbb9' : '#83d1ff'}
+                    stroke={`var(--pulse-${key})`}
                     strokeWidth="2.35"
                     vectorEffect="non-scaling-stroke"
                     strokeLinejoin="round"
                   />
                 ))}
+              {visible.pageviews && (
+                <circle cx={getX(data.length - 1)} cy={getY(data[data.length - 1].pageviews)} r="2.6" fill="var(--pulse-pageviews)" />
+              )}
+              {visible.visitors && data.map((point, index) => (
+                <circle key={point.label} cx={getX(index)} cy={getY(point.visitors)} r="2.2" fill="var(--pulse-visitors)" />
+              ))}
               {activeDay !== null && active && (
                 <g>
                   <line
@@ -208,7 +226,7 @@ function TrafficPreview() {
                     x2={getX(activeDay)}
                     y1="0"
                     y2="116"
-                    stroke="#afc7da"
+                    stroke="var(--pulse-text-muted)"
                     strokeDasharray="3 3"
                   />
                   {series
@@ -219,7 +237,7 @@ function TrafficPreview() {
                         cx={getX(activeDay)}
                         cy={getY(active[key])}
                         r="3"
-                        fill={key === 'visitors' ? '#85dbb9' : '#83d1ff'}
+                        fill={`var(--pulse-${key})`}
                       />
                     ))}
                 </g>
@@ -272,13 +290,9 @@ function TrafficPreview() {
       </figure>
       <dl className={styles.reportMetrics}>
         {DEMO_SNAPSHOT.overview.metrics.slice(1).map((metric) => (
-          <Metric key={metric.label} label={metric.label} value={metric.value} />
+          <Metric key={metric.label} label={metric.label === 'Tracked events' ? 'Events' : metric.label} value={metric.value} />
         ))}
       </dl>
-      <p className={styles.reportNote}>
-        <DashboardIcon name="insights" width={16} height={16} />
-        {DEMO_SNAPSHOT.overview.insight.title}.
-      </p>
     </>
   );
 }
@@ -313,6 +327,7 @@ function AcquisitionPreview() {
       </dl>
       <details className={styles.reportDetails}>
         <summary>View AI referral sources</summary>
+        <p>{DEMO_SNAPSHOT.overview.insight.title}.</p>
         <ul>
           {aiSources.map((source) => (
             <li key={source.label}>

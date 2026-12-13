@@ -6,9 +6,9 @@ interface StatusPageProps {
 }
 
 const statusConfig = {
-  up: { label: 'Operational', color: '#22c55e' },
-  down: { label: 'Down', color: '#ef4444' },
-  unknown: { label: 'No data', color: '#94a3b8' },
+  up: { label: 'Operational', color: 'var(--pulse-success)' },
+  down: { label: 'Down', color: 'var(--pulse-danger)' },
+  unknown: { label: 'No data', color: 'var(--pulse-text-muted)' },
 };
 
 type ComponentStatus = keyof typeof statusConfig;
@@ -91,16 +91,16 @@ export default async function PublicStatusPage({ params }: StatusPageProps) {
   ).sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime()).slice(0, 8);
 
   return (
-    <main style={{ minHeight: '100vh', background: '#0a0a0f', color: '#f8fafc', padding: '4rem 1.5rem' }}>
+    <main style={{ minHeight: '100vh', background: 'var(--pulse-bg-primary)', color: 'var(--pulse-text-primary)', padding: '4rem 1.5rem' }}>
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
         <header style={{ marginBottom: '2rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
             <span style={{ width: 12, height: 12, borderRadius: '50%', background: overall.color, display: 'inline-block' }} />
             <span style={{ color: overall.color, fontWeight: 700 }}>{overall.label}</span>
           </div>
-          <h1 style={{ fontSize: '2.25rem', lineHeight: 1.1, margin: 0 }}>{page.name}</h1>
+          <h1 style={{ fontSize: 'clamp(2rem, 5vw, 3rem)', fontWeight: 580, letterSpacing: '-.05em', lineHeight: 1.1, margin: 0, overflowWrap: 'anywhere' }}>{page.name}</h1>
           {page.description && (
-            <p style={{ color: '#94a3b8', marginTop: '0.75rem', maxWidth: 640 }}>{page.description}</p>
+            <p style={{ color: 'var(--pulse-text-muted)', marginTop: '0.75rem', maxWidth: 640 }}>{page.description}</p>
           )}
         </header>
 
@@ -111,8 +111,8 @@ export default async function PublicStatusPage({ params }: StatusPageProps) {
               {activeIncidents.map((incident) => (
                 <article key={incident.id}>
                   <strong>{incident.componentName}: {incident.title}</strong>
-                  {incident.description && <p style={{ color: '#cbd5e1', margin: '0.25rem 0 0' }}>{incident.description}</p>}
-                  <p style={{ color: '#94a3b8', fontSize: '0.8125rem', margin: '0.25rem 0 0' }}>
+                  {incident.description && <p style={{ color: 'var(--pulse-text-body)', margin: '0.25rem 0 0' }}>{incident.description}</p>}
+                  <p style={{ color: 'var(--pulse-text-muted)', fontSize: '0.8125rem', margin: '0.25rem 0 0' }}>
                     Started {incident.startedAt.toLocaleString()}
                   </p>
                 </article>
@@ -127,7 +127,7 @@ export default async function PublicStatusPage({ params }: StatusPageProps) {
             return (
               <article
                 key={component.id}
-                style={{ border: '1px solid rgba(148,163,184,0.18)', background: 'rgba(15,23,42,0.72)', borderRadius: 8, padding: '1rem' }}
+                style={{ border: '1px solid var(--pulse-border)', background: 'var(--pulse-bg-card)', borderRadius: 8, padding: '1rem' }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
@@ -136,7 +136,7 @@ export default async function PublicStatusPage({ params }: StatusPageProps) {
                   </div>
                   <span style={{ color: config.color, fontSize: '0.875rem', fontWeight: 700 }}>{config.label}</span>
                 </div>
-                <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', color: '#94a3b8', fontSize: '0.8125rem', marginTop: '0.75rem' }}>
+                <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', color: 'var(--pulse-text-muted)', fontSize: '0.8125rem', marginTop: '0.75rem' }}>
                   <span>30-check uptime: {component.uptime === null ? 'No data' : `${component.uptime.toFixed(2)}%`}</span>
                   <span>Avg response: {component.avgResponse === null ? 'No data' : `${component.avgResponse}ms`}</span>
                   <span>Last check: {component.lastCheck ? component.lastCheck.checkedAt.toLocaleString() : 'No data'}</span>
@@ -146,16 +146,16 @@ export default async function PublicStatusPage({ params }: StatusPageProps) {
           })}
         </section>
 
-        <section style={{ marginTop: '1.5rem', border: '1px solid rgba(148,163,184,0.18)', background: 'rgba(15,23,42,0.5)', borderRadius: 8, padding: '1rem' }}>
+        <section style={{ marginTop: '1.5rem', border: '1px solid var(--pulse-border)', background: 'var(--pulse-bg-card)', borderRadius: 8, padding: '1rem' }}>
           <h2 style={{ fontSize: '1rem', margin: '0 0 0.75rem' }}>Incident history</h2>
           {recentIncidents.length === 0 ? (
-            <p style={{ color: '#94a3b8', margin: 0 }}>No resolved incidents in the recent history.</p>
+            <p style={{ color: 'var(--pulse-text-muted)', margin: 0 }}>No resolved incidents in the recent history.</p>
           ) : (
             <div style={{ display: 'grid', gap: '0.75rem' }}>
               {recentIncidents.map((incident) => (
                 <article key={incident.id} style={{ display: 'grid', gap: '0.25rem' }}>
                   <strong>{incident.componentName}: {incident.title}</strong>
-                  <span style={{ color: '#94a3b8', fontSize: '0.8125rem' }}>
+                  <span style={{ color: 'var(--pulse-text-muted)', fontSize: '0.8125rem' }}>
                     Resolved {incident.resolvedAt ? incident.resolvedAt.toLocaleString() : 'recently'} · Started {incident.startedAt.toLocaleString()}
                   </span>
                 </article>

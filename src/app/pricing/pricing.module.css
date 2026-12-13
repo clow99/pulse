@@ -9,10 +9,10 @@
 
 .comparison caption {
   padding: 16px 24px;
-  background: #162331;
-  color: #c4d6e5;
+  background: var(--pulse-bg-raised);
+  color: var(--pulse-text-body);
   text-align: left;
-  font: 600 .75rem/1.5 ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font: 600 .75rem/1.5 var(--pulse-mono);
   letter-spacing: .05em;
   text-transform: uppercase;
 }
@@ -33,7 +33,7 @@
 
 .comparison th:first-child { width: 23%; }
 .comparison thead th:first-child { color: var(--preview-muted); font-size: .87rem; }
-.comparison th svg { margin-right: 9px; color: var(--preview-blue); vertical-align: -.1em; }
+.comparison th svg { margin-right: 9px; color: var(--preview-accent); vertical-align: -.1em; }
 .comparison tbody th { font-weight: 600; }
 .comparison td { color: var(--preview-muted); }
 .comparison tr > :nth-child(n+2) { border-left: 1px solid var(--preview-rule); }
@@ -46,4 +46,16 @@
   .comparison th svg { display: block; margin: 0 0 7px; }
   .comparison td a { gap: 4px; font-size: .8rem; }
   .comparison td a svg { display: none; }
+}
+
+@media (max-width: 500px) {
+  .comparison, .comparison caption, .comparison thead, .comparison tbody { display: block; }
+  .comparison tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .comparison th:first-child { grid-column: 1 / -1; width: 100%; }
+  .comparison thead th:first-child { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; }
+  .comparison thead th { font-size: .94rem; padding: 14px 12px; }
+  .comparison tbody th { padding: 8px 12px; background: var(--pulse-bg-raised); }
+  .comparison tr > :nth-child(2) { border-left: 0; }
+  .comparison td { padding: 12px; }
+  .comparison td a { min-height: 32px; }
 }

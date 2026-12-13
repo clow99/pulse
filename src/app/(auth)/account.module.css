@@ -1,12 +1,12 @@
 .page {
-  --ink: #ecf4fb;
-  --muted: #a2b3c3;
-  --line: #2a3b4b;
-  --sky: #94d3f8;
+  --ink: var(--pulse-text-primary);
+  --muted: var(--pulse-text-secondary);
+  --line: var(--pulse-border);
+  --accent: var(--pulse-accent);
   min-height: calc(100svh - 64px);
   color: var(--ink);
-  background: #0c121a;
-  font-family: 'Inter', 'Segoe UI', sans-serif;
+  background: var(--pulse-bg-primary);
+  font-family: var(--pulse-sans);
 }
 .header {
   min-height: 74px;
@@ -37,7 +37,7 @@
 }
 .description { color: var(--muted); line-height: 1.6; margin: 12px 0 28px; }
 .page :is(button, input) { font: inherit; }
-.page :is(button, a, input):focus-visible { outline: 2px solid var(--sky); outline-offset: 4px; }
+.page :is(button, a, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .google, .submit, .primaryLink {
   display: flex;
   width: 100%;
@@ -51,10 +51,10 @@
   font-size: .94rem;
   font-weight: 600;
 }
-.google { background: #172331; border-color: #3d5264; color: var(--ink); }
-.google:hover { background: #203143; }
-.submit, .primaryLink { color: #0c2231; background: var(--sky); }
-.submit:hover, .primaryLink:hover { background: #b7e3ff; }
+.google { background: var(--pulse-bg-raised); border-color: var(--pulse-border-strong); color: var(--ink); }
+.google:hover { background: var(--pulse-bg-hover); }
+.submit, .primaryLink { color: var(--pulse-accent-ink); background: var(--accent); }
+.submit:hover, .primaryLink:hover { background: var(--pulse-accent-hover); }
 .account button:disabled { cursor: wait; opacity: .7; }
 .divider { display: flex; gap: 14px; align-items: center; font-size: .76rem; color: var(--muted); margin: 22px 0; }
 .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
@@ -68,13 +68,13 @@
   width: 100%;
   min-height: 46px;
   padding: 9px 13px;
-  border: 1px solid #415365;
+  border: 1px solid var(--pulse-border-strong);
   border-radius: 6px;
-  background: #101a25;
+  background: var(--pulse-bg-card);
   color: var(--ink);
 }
 .inputWrap .password { padding-right: 64px; }
-.inputWrap input[aria-invalid='true'] { border-color: #ff9d9d; }
+.inputWrap input[aria-invalid='true'] { border-color: var(--pulse-danger); }
 .reveal {
   position: absolute;
   right: 4px;
@@ -82,7 +82,7 @@
   height: calc(100% - 8px);
   padding: 0 10px;
   background: transparent;
-  color: var(--sky);
+  color: var(--accent);
   border: 0;
   border-radius: 3px;
   cursor: pointer;
@@ -93,7 +93,7 @@
 .submit { margin-top: 4px; }
 .footer, .notice { color: var(--muted); font-size: .88rem; line-height: 1.55; margin-top: 20px; }
 .notice { padding-top: 18px; border-top: 1px solid var(--line); font-size: .78rem; }
-.notice a, .footer a { text-underline-offset: 3px; color: var(--sky); text-decoration: underline; }
+.notice a, .footer a { text-underline-offset: 3px; color: var(--accent); text-decoration: underline; }
 .tour {
   min-height: clamp(470px, 62vh, 690px);
   height: 100%;
@@ -102,18 +102,18 @@
   display: flex;
   align-items: flex-end;
   overflow: hidden;
-  background: linear-gradient(0deg, #09111cf2, #0b142000 72%),
-    url('/landing/hero-telemetry-desktop.webp') 73% center / cover, #141f2a;
+  background: linear-gradient(0deg, #171717 28%, #17171740 49%, transparent 76%),
+    url('/landing/ember-wave.webp') 46% 8% / auto 64% no-repeat, var(--pulse-bg-card);
 }
 .tourContent { max-width: 420px; padding: clamp(24px, 3.5vw, 52px); }
 .tour h2 { font-size: clamp(2.1rem, 3.2vw, 3.1rem); text-wrap: balance; }
-.tour p { line-height: 1.6; color: #b4c5d4; margin: 14px 0; }
-.tour a { color: var(--sky); font-size: .9rem; font-weight: 600; display: inline-flex; align-items: center; gap: 9px; min-height: 40px; }
+.tour p { line-height: 1.6; color: var(--pulse-text-secondary); margin: 14px 0; }
+.tour a { color: var(--accent); font-size: .9rem; font-weight: 600; display: inline-flex; align-items: center; gap: 9px; min-height: 40px; }
 .tour a:hover { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 780px) {
   .layout { grid-template-columns: minmax(0, 1fr); max-width: 525px; gap: 32px; padding: 36px 22px; }
   .header { min-height: 62px; }
-  .tour { min-height: 0; background-position: center, 70% 65%; }
+  .tour { min-height: 0; background-image: none; background-color: var(--pulse-bg-card); }
   .tourContent { padding: 22px; }
   .tour h2 { font-size: 1.45rem; }
   .tour p { font-size: .875rem; margin: 8px 0 4px; }

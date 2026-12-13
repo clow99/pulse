@@ -1,6 +1,7 @@
 'use client';
 
 import { useId } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { FadeIn } from '@/components/motion';
 import { chartAxis, chartColors, chartTooltip, formatChartDate } from './chart-theme';
 import {
@@ -27,6 +28,7 @@ export function UptimeResponseChart({
   ariaLabel = 'Average uptime response time over time',
   staticRender = false,
 }: UptimeResponseChartProps) {
+  const reducedMotion = useReducedMotion();
   const gradientId = useId();
   const chart = (
       <div style={{ height }} role="img" aria-label={ariaLabel}>
@@ -34,16 +36,17 @@ export function UptimeResponseChart({
           <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={chartColors.blue} stopOpacity={0.2} />
-                <stop offset="100%" stopColor={chartColors.blue} stopOpacity={0} />
+                <stop offset="0%" stopColor={chartColors.pageviews} stopOpacity={0.33} />
+                <stop offset="100%" stopColor={chartColors.pageviews} stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 5" stroke={chartColors.grid} vertical={false} />
+            <CartesianGrid stroke={chartColors.grid} vertical={false} />
             <XAxis
               dataKey="date"
               {...chartAxis}
               tickFormatter={formatChartDate}
-              minTickGap={24}
+              interval="preserveStartEnd"
+              minTickGap={34}
             />
             <YAxis
               {...chartAxis}
@@ -58,9 +61,9 @@ export function UptimeResponseChart({
             <Area
               type="monotone"
               dataKey="avgResponseTime"
-              stroke={chartColors.blue}
+              stroke={chartColors.pageviews}
               fill={`url(#${gradientId})`}
-              isAnimationActive={!staticRender}
+              isAnimationActive={!staticRender && !reducedMotion}
               strokeWidth={2.5}
             />
           </AreaChart>
@@ -68,5 +71,5 @@ export function UptimeResponseChart({
       </div>
   );
 
-  return staticRender ? chart : <FadeIn>{chart}</FadeIn>;
+  return staticRender || reducedMotion ? chart : <FadeIn>{chart}</FadeIn>;
 }

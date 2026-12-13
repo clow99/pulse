@@ -26,6 +26,7 @@
     "bcryptjs": "^2.4.3",
     "date-fns": "^4.1.0",
     "framer-motion": "^12.0.0",
+    "geist": "1.10.0",
     "mcp-handler": "^1.1.0",
     "next": "16.4.6",
     "next-auth": "5.0.0-beta.32",

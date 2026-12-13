@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { GeistSans } from 'geist/font/sans';
+import { GeistMono } from 'geist/font/mono';
 import Link from 'next/link';
 import '@velocityuikit/velocityui/dist/style.css';
 import './globals.css';
@@ -23,7 +25,7 @@ export const metadata: Metadata = {
         url: '/opengraph-image',
         width: 1200,
         height: 630,
-        alt: 'Pulse analytics overview on a dark telemetry background',
+        alt: 'Pulse analytics overview with sample traffic data',
       },
     ],
   },
@@ -36,12 +38,12 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/favicon.ico?v=orbit', sizes: 'any' },
-      { url: '/favicon-16x16.png?v=orbit', sizes: '16x16', type: 'image/png' },
-      { url: '/favicon-32x32.png?v=orbit', sizes: '32x32', type: 'image/png' },
-      { url: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' },
+      { url: '/favicon.ico?v=ember', sizes: 'any' },
+      { url: '/favicon-16x16.png?v=ember', sizes: '16x16', type: 'image/png' },
+      { url: '/favicon-32x32.png?v=ember', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon.svg?v=ember', sizes: 'any', type: 'image/svg+xml' },
     ],
-    apple: '/apple-touch-icon.png?v=orbit',
+    apple: '/apple-touch-icon.png?v=ember',
   },
   manifest: '/site.webmanifest',
 };
@@ -52,7 +54,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="vui-theme-midnight">
+    <html lang="en" className={`vui-theme-midnight ${GeistSans.variable} ${GeistMono.variable}`}>
       <body>
         {children}
         <footer className="pulse-policy-footer" aria-label="Website information">

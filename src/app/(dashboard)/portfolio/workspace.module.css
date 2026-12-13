@@ -1,8 +1,8 @@
 .page {
-  --work-panel: var(--pulse-bg-card, #101b26);
-  --work-line: var(--pulse-border, #2b3b4d);
-  --work-muted: var(--pulse-text-secondary, #a4b5c6);
-  --work-sky: #93d5ff;
+  --work-panel: var(--pulse-bg-card);
+  --work-line: var(--pulse-border);
+  --work-muted: var(--pulse-text-secondary);
+  --work-accent: var(--pulse-accent);
   overflow-wrap: anywhere;
 }
 .subtitle, .empty p, .brief > p, .emptyNote, .serviceNote {
@@ -16,7 +16,7 @@
   align-items: center;
   gap: 8px;
   min-height: 40px;
-  color: var(--work-sky);
+  color: var(--work-accent);
   font-size: .88rem;
   font-weight: 600;
   text-decoration: none;
@@ -24,13 +24,13 @@
 .action {
   min-height: 42px;
   padding: 8px 14px;
-  border: 1px solid #385771;
+  border: 1px solid var(--pulse-accent-border);
   border-radius: 7px;
-  background: #182b3b;
+  background: var(--pulse-accent-soft);
 }
-.action:hover { background: #20384d; }
+.action:hover { background: #452d21; }
 .textLink:hover, .backLink:hover { text-decoration: underline; text-underline-offset: 3px; }
-.page :is(a, button, input, select):focus-visible { outline: 2px solid var(--work-sky); outline-offset: 3px; }
+.page :is(a, button, input, select):focus-visible { outline: 2px solid var(--work-accent); outline-offset: 3px; }
 .backLink { margin: 0 0 8px; }
 .backLink svg { transform: rotate(180deg); }
 
@@ -55,7 +55,7 @@
   line-height: 1.45;
   font-weight: 550;
 }
-.metrics dt svg { width: 16px; height: 16px; color: var(--work-sky); }
+.metrics dt svg { width: 16px; height: 16px; color: var(--work-accent); }
 .metrics dd { margin: 10px 0 0; font-size: clamp(1.65rem, 3vw, 2.5rem); font-weight: 580; letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums; }
 .section, .brief { margin-top: 28px; scroll-margin-top: 88px; }
 .heading {
@@ -67,7 +67,7 @@
   font-weight: 630;
   letter-spacing: -.035em;
 }
-.heading svg { color: var(--work-sky); }
+.heading svg { color: var(--work-accent); }
 .sectionHeader, .environmentTitle, .serviceTitle, .cardTitle, .cardMeta {
   display: flex;
   align-items: center;
@@ -88,20 +88,20 @@
   background: var(--work-panel);
 }
 .projectCard { display: flex; flex-direction: column; min-height: 100%; padding: 18px; color: inherit; text-decoration: none; }
-.projectCard:hover { border-color: #547894; background: #142331; }
+.projectCard:hover { border-color: var(--pulse-border-hover); background: var(--pulse-bg-raised); }
 .cardTitle { align-items: center; min-width: 0; }
 .cardTitle h3, .environmentTitle h3, .empty h3 { font-size: 1.04rem; font-weight: 620; letter-spacing: -.015em; }
-.cardTitle > svg:last-child { margin-left: auto; color: var(--work-sky); flex: none; }
+.cardTitle > svg:last-child { margin-left: auto; color: var(--work-accent); flex: none; }
 .icon {
   display: inline-grid;
   place-items: center;
   flex: none;
   width: 34px;
   height: 34px;
-  border: 1px solid #33495b;
+  border: 1px solid var(--pulse-border-strong);
   border-radius: 9px;
-  background: #192b39;
-  color: var(--work-sky);
+  background: var(--pulse-bg-raised);
+  color: var(--work-accent);
 }
 .cardMeta { flex-wrap: wrap; margin: 15px 0 13px; font-size: .78rem; color: var(--work-muted); }
 .status {
@@ -115,15 +115,15 @@
   border-color: color-mix(in srgb, currentColor 30%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, currentColor 7%, transparent);
-  color: #b9c9d8;
+  color: var(--pulse-text-secondary);
   font-size: .74rem;
   line-height: 1.35;
   font-weight: 600;
 }
 .status::before { content: ''; width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
-.status[data-tone='healthy'] { color: #85dec0; }
+.status[data-tone='healthy'] { color: var(--pulse-success); }
 .status[data-tone='alert'], .monitorResult .incident { color: #ffb5ae; }
-.status[data-tone='pending'] { color: #f5cc88; }
+.status[data-tone='pending'] { color: var(--pulse-warning); }
 .cardStats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, auto));
@@ -145,7 +145,7 @@
 .markdown :is(h3,h4,strong) { color: var(--pulse-text-primary); }
 .markdown h3 { font-size: 1rem; line-height: 1.4; }
 .markdown :is(ul,ol) { padding-left: 1.4em; }
-.markdown a { color: var(--work-sky); text-decoration: underline; }
+.markdown a { color: var(--work-accent); text-decoration: underline; }
 .markdown pre { overflow: auto; }
 
 .environments { display: grid; gap: 14px; }

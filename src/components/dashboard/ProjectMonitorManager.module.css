@@ -22,7 +22,7 @@
   width: 100%;
   min-height: 42px;
   padding: 8px 11px;
-  border: 1px solid #466078;
+  border: 1px solid var(--pulse-border-strong);
   border-radius: 6px;
   color: var(--pulse-text-primary);
   color-scheme: dark;
@@ -30,24 +30,24 @@
   font: inherit;
   font-size: .94rem;
 }
-.fields input::placeholder { color: #9baebf; }
+.fields input::placeholder { color: var(--pulse-text-muted); }
 .form button {
   justify-self: start;
   min-height: 42px;
   padding: 8px 16px;
   border: 0;
   border-radius: 7px;
-  color: #10202a;
-  background: #9ad9ff;
+  color: var(--pulse-accent-ink);
+  background: var(--pulse-accent);
   font: inherit;
   font-size: .9rem;
   font-weight: 650;
   cursor: pointer;
 }
-.form button:hover { background: #b9e6ff; }
+.form button:hover { background: var(--pulse-accent-hover); }
 .form button:disabled { cursor: wait; opacity: .75; }
-.form :is(input,select,button):focus-visible { outline: 2px solid #9ad9ff; outline-offset: 3px; }
-.feedback { color: #85dec0; overflow-wrap: anywhere; line-height: 1.6; font-size: .9rem; }
+.form :is(input,select,button):focus-visible { outline: 2px solid var(--pulse-accent); outline-offset: 3px; }
+.feedback { color: var(--pulse-success); overflow-wrap: anywhere; line-height: 1.6; font-size: .9rem; }
 .feedback[data-kind='error'] { color: #ffb5ae; }
 .feedback code { user-select: all; }
 

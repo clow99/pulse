@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import sharp from 'sharp';
 
-export const alt = 'Pulse analytics overview on a dark telemetry background';
+export const alt = 'Pulse analytics overview with sample traffic data';
 export const size = {
   width: 1200,
   height: 630,
@@ -31,180 +31,75 @@ async function readPublicImage(
 }
 
 export default async function OpenGraphImage() {
-  const [heroBackground, overviewScreenshot, logo] = await Promise.all([
-    readPublicImage('landing/hero-telemetry-desktop.webp', 1200, 630),
-    readPublicImage('landing/pulse-overview.webp', 720, 448),
-    readPublicImage('logo.svg', 154, 49, 'contain'),
+  const [wave, overview, logo] = await Promise.all([
+    readPublicImage('landing/ember-wave.webp', 1200, 420),
+    readPublicImage('landing/pulse-overview.webp', 640, 450),
+    readPublicImage('logo.svg', 136, 43, 'contain'),
   ]);
 
   return new ImageResponse(
     (
       <div
         style={{
-          position: 'relative',
           display: 'flex',
+          alignItems: 'center',
           width: '100%',
           height: '100%',
-          overflow: 'hidden',
-          background: '#0b1017',
-          color: '#edf3fc',
-          fontFamily: 'Arial, sans-serif',
+          padding: '0 46px 0 62px',
+          background: 'linear-gradient(155deg, #131313, #201914)',
+          color: '#f7f5f2',
         }}
       >
-        {heroBackground ? (
+        {wave && (
           <img
             alt=""
-            src={heroBackground}
+            src={wave}
             width={1200}
-            height={630}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              opacity: 0.58,
-            }}
+            height={420}
+            style={{ position: 'absolute', left: 0, bottom: 0, opacity: 0.6 }}
           />
-        ) : null}
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            background:
-              'linear-gradient(90deg, rgba(11,16,23,0.98) 0%, rgba(11,16,23,0.9) 46%, rgba(11,16,23,0.44) 100%)',
-          }}
-        />
-
-        <div
-          style={{
-            position: 'relative',
-            display: 'flex',
-            width: '100%',
-            height: '100%',
-            alignItems: 'center',
-            padding: '58px 0 58px 68px',
-          }}
-        >
+        )}
+        <div style={{ display: 'flex', width: 452, flexDirection: 'column', alignItems: 'flex-start' }}>
+          {logo ? (
+            <img alt="Pulse" src={logo} width={136} height={43} />
+          ) : (
+            <div style={{ fontSize: 36, fontWeight: 700 }}>Pulse</div>
+          )}
           <div
             style={{
-              display: 'flex',
-              width: '480px',
-              flexDirection: 'column',
-              alignItems: 'flex-start',
+              marginTop: 58,
+              color: '#ff8a52',
+              fontSize: 16,
+              fontWeight: 700,
+              letterSpacing: '2px',
+              textTransform: 'uppercase',
             }}
           >
-            {logo ? (
-              <img
-                alt="Pulse"
-                src={logo}
-                width={154}
-                height={49}
-                style={{ objectFit: 'contain' }}
-              />
-            ) : (
-              <div style={{ display: 'flex', color: '#edf3fc', fontSize: '30px', fontWeight: 700 }}>
-                Pulse
-              </div>
-            )}
-            <div
-              style={{
-                display: 'flex',
-                marginTop: '48px',
-                color: '#79c8f5',
-                fontSize: '15px',
-                fontWeight: 700,
-                letterSpacing: '3px',
-                textTransform: 'uppercase',
-              }}
-            >
-              Signals without the noise
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                marginTop: '20px',
-                fontSize: '55px',
-                fontWeight: 700,
-                letterSpacing: '-3px',
-                lineHeight: 0.98,
-              }}
-            >
-              Analytics, uptime, and AI signals.
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                marginTop: '30px',
-                gap: '10px',
-              }}
-            >
-              {['Cookie-free', 'Operational', 'Agent-ready'].map((label) => (
-                <div
-                  key={label}
-                  style={{
-                    display: 'flex',
-                    border: '1px solid rgba(121,200,245,0.3)',
-                    borderRadius: '999px',
-                    background: 'rgba(21,34,50,0.78)',
-                    color: '#b6e3ff',
-                    padding: '8px 13px',
-                    fontSize: '13px',
-                    fontWeight: 700,
-                  }}
-                >
-                  {label}
-                </div>
-              ))}
-            </div>
+            Privacy-first web analytics
           </div>
-
-          <div
-            style={{
-              position: 'absolute',
-              top: '92px',
-              right: '-128px',
-              display: 'flex',
-              width: '720px',
-              height: '448px',
-              overflow: 'hidden',
-              border: '1px solid rgba(121,200,245,0.35)',
-              borderRadius: '22px',
-              background: '#111b28',
-              boxShadow: '0 30px 90px rgba(0,0,0,0.5)',
-            }}
-          >
-            {overviewScreenshot ? (
-              <img
-                alt=""
-                src={overviewScreenshot}
-                width={720}
-                height={448}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  objectPosition: 'left top',
-                }}
-              />
-            ) : (
-              <div
-                style={{
-                  display: 'flex',
-                  width: '100%',
-                  height: '100%',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#9aaec4',
-                  fontSize: '22px',
-                }}
-              >
-                Pulse overview
-              </div>
-            )}
+          <div style={{ marginTop: 20, fontSize: 64, fontWeight: 700, letterSpacing: '-3px', lineHeight: 1 }}>
+            Your website,
+          </div>
+          <div style={{ color: '#ff8a52', fontSize: 72, fontStyle: 'italic', letterSpacing: '-3px', lineHeight: 1 }}>
+            in focus.
+          </div>
+          <div style={{ marginTop: 26, fontSize: 23, lineHeight: 1.45, color: '#dedbd7', width: 385 }}>
+            See where visitors come from, what they do, and how your site holds up.
           </div>
         </div>
+        {overview && (
+          <img
+            alt=""
+            src={overview}
+            width={640}
+            height={450}
+            style={{
+              borderRadius: 14,
+              border: '1px solid #4c4a48',
+              boxShadow: '0 24px 65px rgba(0,0,0,0.45)',
+            }}
+          />
+        )}
       </div>
     ),
     size,

@@ -91,6 +91,7 @@ export function DateRangePicker({
           noValidate
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
+              event.preventDefault();
               setShowCustom(false);
               customButton.current?.focus();
             }

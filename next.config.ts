@@ -13,6 +13,10 @@ const connectSources = [
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // Sharp loads these adjacent DLLs at runtime when rendering image metadata.
+  outputFileTracingIncludes: {
+    '/*': ['./node_modules/@img/sharp-win32-*/lib/*.dll'],
+  },
   turbopack: { root: process.cwd() },
   transpilePackages: ['three'],
   serverExternalPackages: ['bcryptjs'],

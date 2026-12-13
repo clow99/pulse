@@ -2,10 +2,10 @@
 
 Selected direction: Orbit, with open circular arcs and a small signal point.
 
-- Primary blue: `#79C8F5`
-- Signal point: `#B6E3FF`
-- Wordmark: `#EDF3FC`
-- App-icon background: `#0B1017`
+- Ember orange: `#ff8a52`
+- Signal point: `#ffbc96`
+- Wordmark: `#f7f5f2`
+- App-icon background: `#131313`
 
 The canonical artwork is `public/logo.svg` (226 x 72) and `public/brand/pulse-mark.svg` (72 x 72). Both use paths only; the wordmark is outlined and does not require a font download. Keep the aspect ratio and clear space intact. Use the mark for square icon placements and the full wordmark in headers.
 
@@ -15,7 +15,15 @@ The shared `PulseLogo` component provides intrinsic dimensions and accessible al
 node scripts/generate-brand-assets.mjs
 ```
 
-## Concept generation
+## Ember
+
+Keep the original Orbit geometry. Use charcoal surfaces and warm white text, orange for actions and pageviews, lilac for visitors, and mint for positive changes and operational status. The shared palette lives in `src/app/globals.css`.
+
+Regenerate the static contour artwork with `node scripts/generate-ember-wave.mjs`.
+
+## Original Orbit concept
+
+The following prompt records the original design. Use the Ember palette above for current exports.
 
 The concepts were created with the built-in image_gen tool. The selected concept was rebuilt as clean vector geometry for production, preserving its open orbital arcs, signal point, and white wordmark.
 

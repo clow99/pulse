@@ -1,5 +1,5 @@
 .architecture {
-  background: linear-gradient(120deg, #111b27 20%, #142332);
+  background: linear-gradient(120deg, var(--pulse-bg-card) 20%, var(--pulse-bg-raised));
 }
 
 .route {
@@ -25,7 +25,7 @@
   height: 18px;
   bottom: calc(50% + 24px);
   left: 22px;
-  background: #5c7f9b;
+  background: var(--pulse-border-hover);
 }
 
 .nodeIcon {
@@ -33,10 +33,10 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid #3c5469;
+  border: 1px solid var(--pulse-border-strong);
   border-radius: 11px;
-  background: #182a39;
-  color: var(--preview-blue);
+  background: var(--pulse-bg-raised);
+  color: var(--preview-accent);
 }
 .nodeIcon svg { width: 21px; height: 21px; }
 .route li > span:last-child { display: grid; gap: 3px; }

@@ -133,6 +133,9 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
   return (
     <>
       <header className="pulse-workspace-bar" inert={open}>
+        <Link className="pulse-mobile-brand" href={reportHref('overview')} aria-label="Pulse overview">
+          <PulseLogo width={78} />
+        </Link>
         <button
           ref={menuButton}
           type="button"
@@ -145,9 +148,6 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
           <DashboardIcon name="menu" />
         </button>
         <span className="pulse-workspace-label" title={orgName}>
-          <span className="pulse-workspace-avatar" aria-hidden="true">
-            {orgName.trim().charAt(0).toUpperCase() || 'P'}
-          </span>
           <span>{orgName}</span>
         </span>
         <div className="pulse-site-context">
@@ -193,7 +193,7 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
             aria-label="Pulse overview"
             onClick={() => setOpen(false)}
           >
-            <PulseLogo width={101} priority />
+            <PulseLogo width={91} priority />
           </Link>
           <button
             className="pulse-icon-button pulse-sidebar-close"
@@ -230,6 +230,14 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
           ))}
         </nav>
         <div className="pulse-sidebar-footer">
+          <Link
+            href={reportHref('settings/sites')}
+            className="pulse-mobile-manage"
+            onClick={() => setOpen(false)}
+          >
+            <DashboardIcon name="globe" />
+            Manage sites
+          </Link>
           <Link
             href={reportHref('settings')}
             aria-current={pathname.startsWith('/settings') ? 'page' : undefined}

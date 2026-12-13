@@ -172,8 +172,8 @@ function OverviewView() {
             subtitle="Visitors and pageviews"
           >
             <div className={styles.chartLegend} aria-label="Chart legend">
-              <span><i className={styles.legendGreen} />Visitors</span>
-              <span><i className={styles.legendBlue} />Pageviews</span>
+              <span><i className={styles.legendVisitors} />Visitors</span>
+              <span><i className={styles.legendPageviews} />Pageviews</span>
             </div>
           </PanelHeader>
           <AreaChart

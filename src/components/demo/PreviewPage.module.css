@@ -1,17 +1,17 @@
 .page {
-  --preview-ink: #0b1017;
-  --preview-surface: #111b27;
-  --preview-rule: #2c3c4f;
-  --preview-blue: #9ad9ff;
-  --preview-muted: #b2c0d0;
+  --preview-ink: var(--pulse-bg-primary);
+  --preview-surface: var(--pulse-bg-card);
+  --preview-rule: var(--pulse-border);
+  --preview-accent: var(--pulse-accent);
+  --preview-muted: var(--pulse-text-secondary);
   width: min(100% - 64px, 1160px);
   margin-inline: auto;
   padding-block: clamp(44px, 7vw, 104px) clamp(64px, 7vw, 112px);
-  color: #edf3fc;
+  color: var(--pulse-text-primary);
 }
 
 .page :is(a, summary):focus-visible {
-  outline: 2px solid var(--preview-blue);
+  outline: 2px solid var(--preview-accent);
   outline-offset: 4px;
 }
 
@@ -36,8 +36,8 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: var(--preview-blue);
-  font: 600 .75rem/1.5 ui-monospace, 'Cascadia Code', Consolas, monospace;
+  color: var(--preview-accent);
+  font: 600 .75rem/1.5 var(--pulse-mono);
   letter-spacing: .08em;
   text-transform: uppercase;
 }
@@ -57,6 +57,14 @@
   line-height: 1;
   letter-spacing: -.065em;
   text-wrap: balance;
+}
+
+.title em {
+  color: var(--preview-accent);
+  font-family: var(--pulse-serif);
+  font-size: 1.06em;
+  font-weight: 400;
+  letter-spacing: -.055em;
 }
 
 .lede {
@@ -89,12 +97,12 @@
 .action {
   padding: 11px 18px;
   border-radius: 7px;
-  background: var(--preview-blue);
-  color: #0c1722;
+  background: var(--preview-accent);
+  color: var(--pulse-accent-ink);
 }
 
-.action:hover { background: #c0e8ff; }
-.textLink { color: var(--preview-blue); }
+.action:hover { background: var(--pulse-accent-hover); }
+.textLink { color: var(--preview-accent); }
 .textLink:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 .panel {
@@ -141,6 +149,6 @@
   .page { width: min(100% - 36px, 610px); }
   .heroSplit { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .heroCopy, .hero { gap: 17px; }
-  .title { font-size: clamp(2.55rem, 9vw, 4rem); }
+  .title { font-size: clamp(2.2rem, 10.5vw, 4rem); }
   .panelLabel { padding: 16px 18px; }
 }
