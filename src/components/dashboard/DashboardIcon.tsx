@@ -1,6 +1,13 @@
 import type { SVGProps } from 'react';
 
 const paths: Record<string, string> = {
+  plus: 'M5 12h14M12 5v14',
+  list: 'M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5',
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2',
+  analytics: 'M4 20V10m8 10V4m8 16v-7',
+  release: 'M3 12h5m8 0h5m-5 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  filter: 'M3 6h18M6 12h12M9 18h6',
+  copy: 'M8 8h12v13H8z M4 16H3V3h12v1',
   chevronDown: 'm6 9 6 6 6-6',
   overview: 'M3 12h4l3-8 4 16 3-8h4',
   portfolio: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',

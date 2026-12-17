@@ -1,6 +1,7 @@
 'use client';
 
 import { Button, Pagination } from '@velocityuikit/velocityui';
+import { useRef } from 'react';
 import { DashboardIcon } from './DashboardIcon';
 
 export interface ReportTableColumn {
@@ -24,6 +25,7 @@ interface ReportTableProps {
   label?: string;
   emptyTitle?: string;
   emptyDescription?: string;
+  emptyAction?: React.ReactNode;
 }
 
 export function ReportTable({
@@ -40,7 +42,9 @@ export function ReportTable({
   label = 'Report results',
   emptyTitle = 'No results for this period',
   emptyDescription = 'Try a wider date range or adjust your filters.',
+  emptyAction,
 }: ReportTableProps) {
+  const region = useRef<HTMLDivElement>(null);
   return (
     <div
       className="pulse-chart-container pulse-report-table-shell"
@@ -53,11 +57,11 @@ export function ReportTable({
         </div>
       )}
       <div
+        ref={region}
         className="pulse-table-scroll pulse-report-table"
         role="region"
         aria-label={label}
         tabIndex={0}
-        inert={loading}
       >
         <table aria-label={label}>
           <thead>
@@ -84,7 +88,8 @@ export function ReportTable({
                       <button
                         type="button"
                         className="pulse-table-sort"
-                        onClick={() => onSort(column.key, nextDirection)}
+                        onClick={() => { if (!loading) onSort(column.key, nextDirection); }}
+                        aria-disabled={loading}
                         aria-label={`Sort by ${column.header}, ${nextDirection === 'asc' ? 'ascending' : 'descending'}`}
                       >
                         {column.header}
@@ -101,7 +106,7 @@ export function ReportTable({
               {onRowClick && <th scope="col">Details</th>}
             </tr>
           </thead>
-          <tbody>
+          <tbody inert={loading}>
             {data.map((row, index) => (
               <tr key={index}>
                 {columns.map((column) => (
@@ -135,17 +140,23 @@ export function ReportTable({
           <DashboardIcon name="search" width={28} height={28} />
           <h2>{emptyTitle}</h2>
           <p>{emptyDescription}</p>
+          {emptyAction}
         </div>
       )}
       {!!data.length && totalPages > 1 && onPageChange && (
         <div className="pulse-table-pagination" inert={loading}>
-          <span>
+          <span role="status">
             Page {page} of {totalPages}
           </span>
           <Pagination
             page={page}
             totalPages={totalPages}
-            onChange={onPageChange}
+            onChange={(next) => {
+              if (next === page || loading) return;
+              region.current?.focus({ preventScroll: true });
+              region.current?.scrollIntoView({ block: 'start' });
+              onPageChange?.(next);
+            }}
           />
         </div>
       )}

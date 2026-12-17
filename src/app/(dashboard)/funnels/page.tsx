@@ -1,12 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { Button, Card, Input, Title, Badge } from '@velocityuikit/velocityui';
-import { startOfDay, endOfDay, parseISO } from 'date-fns';
-import { PageTransition } from '@/components/motion';
-import { useReportDateRange } from '@/components/dashboard/useReportDateRange';
-import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
+import { useState, type FormEvent } from 'react';
+import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
+import { useDashboard } from '@/components/dashboard/DashboardShell';
+import { ReportContent } from '@/components/dashboard/ReportContent';
+import { ReportTable } from '@/components/dashboard/ReportTable';
+import { SiteReportHeader } from '@/components/dashboard/SiteReportHeader';
+import { useDashboardResource, useSiteReport } from '@/components/dashboard/useSiteReport';
+import { WorkspaceDialog } from '@/components/dashboard/WorkspaceDialog';
+import styles from './funnels.module.css';
 
 interface Goal {
   id: string;
@@ -32,246 +34,255 @@ interface FunnelReport {
   steps: { goalId: string; name: string; position: number; count: number; dropoffRate: number }[];
 }
 
-interface GoalRecipe {
-  id: string;
-  name: string;
-  type: 'pageview' | 'event';
+interface GoalRecipe extends Goal {
   description: string;
+  matchType?: string;
+  propertyKey?: string;
+  propertyValue?: string;
 }
 
-export default function FunnelsPage() {
-  const siteId = useSearchParams().get('siteId') || '';
-  const { from, to, setRange } = useReportDateRange();
-  const [goals, setGoals] = useState<Goal[]>([]);
-  const [goalReports, setGoalReports] = useState<GoalReport[]>([]);
-  const [funnelReports, setFunnelReports] = useState<FunnelReport[]>([]);
-  const [goalName, setGoalName] = useState('');
-  const [goalType, setGoalType] = useState<'pageview' | 'event'>('pageview');
-  const [goalTarget, setGoalTarget] = useState('');
-  const [funnelName, setFunnelName] = useState('');
-  const [funnelMode, setFunnelMode] = useState<'sequential' | 'strict'>('sequential');
-  const [stepA, setStepA] = useState('');
-  const [stepB, setStepB] = useState('');
-  const [stepC, setStepC] = useState('');
-  const [recipes, setRecipes] = useState<GoalRecipe[]>([]);
-  const [recipeStatus, setRecipeStatus] = useState<Record<string, string>>({});
+type Editor = 'goal' | 'funnel';
 
-  const loadData = useCallback(async () => {
-    if (!siteId) return;
-    const fromISO = startOfDay(parseISO(from)).toISOString();
-    const toISO = endOfDay(parseISO(to)).toISOString();
-    const params = new URLSearchParams({ siteId, from: fromISO, to: toISO });
-    const [goalsRes, goalReportsRes, funnelReportsRes] = await Promise.all([
-      fetch(`/api/goals?siteId=${siteId}`),
-      fetch(`/api/reports/goals?${params}`),
-      fetch(`/api/reports/funnels?${params}`),
-    ]);
-    if (goalsRes.ok) setGoals(await goalsRes.json());
-    if (goalReportsRes.ok) setGoalReports(await goalReportsRes.json());
-    if (funnelReportsRes.ok) setFunnelReports(await funnelReportsRes.json());
-  }, [from, siteId, to]);
+async function add(url: string, body: object) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error();
+  return res.json();
+}
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadData();
-  }, [loadData]);
+function CreateDialog({ kind, siteId, goals, close, saved }: {
+  kind: Editor;
+  siteId: string;
+  goals: Goal[];
+  close: () => void;
+  saved: () => void;
+}) {
+  const [name, setName] = useState('');
+  const [type, setType] = useState('pageview');
+  const [target, setTarget] = useState('');
+  const [mode, setMode] = useState('sequential');
+  const [steps, setSteps] = useState(['', '']);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const valid = name.trim() && (kind === 'goal' ? target.trim() : steps.every(Boolean));
 
-  useEffect(() => {
-    fetch('/api/goals/recipes')
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => { if (Array.isArray(data)) setRecipes(data); })
-      .catch(() => {});
-  }, []);
-
-  async function createGoal() {
-    if (!siteId || !goalName || !goalTarget) return;
-    const body = goalType === 'pageview'
-      ? { siteId, name: goalName, type: goalType, matchType: goalTarget.endsWith('*') ? 'prefix' : 'exact', path: goalTarget }
-      : { siteId, name: goalName, type: goalType, eventName: goalTarget };
-    const res = await fetch('/api/goals', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (res.ok) {
-      setGoalName('');
-      setGoalTarget('');
-      loadData();
-    }
-  }
-
-  async function createFunnel() {
-    if (!siteId || !funnelName) return;
-    const goalIds = [stepA, stepB, stepC].filter(Boolean);
-    if (goalIds.length < 2) return;
-    const res = await fetch('/api/funnels', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ siteId, name: funnelName, mode: funnelMode, goalIds }),
-    });
-    if (res.ok) {
-      setFunnelName('');
-      setStepA('');
-      setStepB('');
-      setStepC('');
-      loadData();
-    }
-  }
-
-  async function applyRecipe(recipeId: string) {
-    if (!siteId) return;
-    setRecipeStatus((current) => ({ ...current, [recipeId]: 'Adding...' }));
-    const res = await fetch('/api/goals/recipes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ siteId, recipeIds: [recipeId] }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const status = data.results?.[0]?.status === 'skipped' ? 'Already added' : 'Added';
-      setRecipeStatus((current) => ({ ...current, [recipeId]: status }));
-      loadData();
-    } else {
-      setRecipeStatus((current) => ({ ...current, [recipeId]: 'Failed' }));
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !valid) return;
+    setBusy(true);
+    setError(false);
+    const common = { siteId, name: name.trim() };
+    try {
+      if (kind === 'funnel') {
+        await add('/api/funnels', { ...common, mode, goalIds: steps });
+      } else {
+        const value = target.trim();
+        await add('/api/goals', type === 'pageview'
+          ? { ...common, type, matchType: value.endsWith('*') ? 'prefix' : 'exact', path: value }
+          : { ...common, type, eventName: value });
+      }
+      saved();
+    } catch {
+      setBusy(false);
+      setError(true);
     }
   }
 
   return (
-    <PageTransition>
-      <div className="pulse-page">
-        <div className="pulse-page-header">
-          <Title level="h1" size="lg">Funnels</Title>
-          <DateRangePicker from={from} to={to} onChange={(nextFrom, nextTo) => { setRange(nextFrom, nextTo); }} />
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-          <Card variant="shadow">
-            <Card.Header><Title level="h2" size="sm">Create goal</Title></Card.Header>
-            <Card.Body>
-              <div style={{ display: 'grid', gap: '0.75rem' }}>
-                <Input label="Goal name" value={goalName} onChange={(e) => setGoalName(e.target.value)} />
-                <label className="pulse-funnel-field">Goal type
-                  <select className="pulse-select" value={goalType} onChange={(e) => setGoalType(e.target.value as 'pageview' | 'event')}>
-                    <option value="pageview">Pageview</option>
-                    <option value="event">Event</option>
-                  </select>
-                </label>
-                <Input label={goalType === 'pageview' ? 'Page path' : 'Event name'} placeholder={goalType === 'pageview' ? '/pricing or /docs/*' : 'signup_complete'} value={goalTarget} onChange={(e) => setGoalTarget(e.target.value)} />
-                <Button variant="primary" disabled={!siteId || !goalName.trim() || !goalTarget.trim()} onClick={createGoal}>Add goal</Button>
-              </div>
-            </Card.Body>
-          </Card>
-
-          <Card variant="shadow">
-            <Card.Header><Title level="h2" size="sm">Create funnel</Title></Card.Header>
-            <Card.Body>
-              <div style={{ display: 'grid', gap: '0.75rem' }}>
-                <Input label="Funnel name" value={funnelName} onChange={(e) => setFunnelName(e.target.value)} />
-                <label className="pulse-funnel-field">Matching mode
-                  <select className="pulse-select" value={funnelMode} onChange={(e) => setFunnelMode(e.target.value as 'sequential' | 'strict')}>
-                    <option value="sequential">Sequential</option>
-                    <option value="strict">Strict</option>
-                  </select>
-                </label>
-                {[stepA, stepB, stepC].map((value, index) => (
-                  <label key={index} className="pulse-funnel-field">
-                    {index < 2 ? `Step ${index + 1}` : 'Step 3 (optional)'}
-                    <select className="pulse-select" value={value} onChange={(e) => [setStepA, setStepB, setStepC][index](e.target.value)}>
-                      <option value="">{goals.length ? 'Choose a goal' : 'Create a goal first'}</option>
-                      {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.name}</option>)}
-                    </select>
-                  </label>
+    <WorkspaceDialog title={`Create ${kind}`} onClose={close} busy={busy}>
+      <form onSubmit={submit} className={styles.form}>
+        <label>{kind === 'goal' ? 'Goal name' : 'Funnel name'}
+          <input required data-initial-focus maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        {kind === 'goal' ? <>
+          <label>Goal type
+            <select value={type} onChange={(event) => { setType(event.target.value); setTarget(''); }}>
+              <option value="pageview">Pageview</option>
+              <option value="event">Event</option>
+            </select>
+          </label>
+          <label>{type === 'pageview' ? 'Page path' : 'Event name'}
+            <input required maxLength={type === 'pageview' ? 500 : 200} value={target}
+              placeholder={type === 'pageview' ? '/pricing' : 'signup_complete'} onChange={(e) => setTarget(e.target.value)} />
+          </label>
+          <p>{type === 'pageview' ? 'End the path with * to match a group of pages, such as /docs/*.' : 'Use the exact name sent by your tracking code.'}</p>
+        </> : <>
+          <label>Matching mode
+            <select value={mode} onChange={(event) => setMode(event.target.value)}>
+              <option value="sequential">Sequential</option>
+              <option value="strict">Strict</option>
+            </select>
+          </label>
+          <p>{mode === 'strict' ? 'Visitors must complete the steps in a row, with no other actions between them.' : 'Visitors must complete the steps in order. Other actions can happen between steps.'}</p>
+          {steps.map((value, index) => (
+            <label key={index}>Step {index + 1}
+              <select required value={value} onChange={(event) => setSteps(steps.map((id, i) => i === index ? event.target.value : id))}>
+                <option value="">Choose a goal</option>
+                {goals.map((goal) => (
+                  <option key={goal.id} value={goal.id} disabled={value !== goal.id && steps.includes(goal.id)}>{goal.name}</option>
                 ))}
-                <Button variant="primary" disabled={!siteId || !funnelName.trim() || [stepA, stepB, stepC].filter(Boolean).length < 2} onClick={createFunnel}>Add funnel</Button>
-              </div>
-            </Card.Body>
-          </Card>
-        </div>
-
-        <div className="pulse-section">
-          <div className="pulse-section-header" style={{ marginBottom: '1rem' }}>
-            <div>
-              <Title level="h3" size="sm">Conversion Recipes</Title>
-              <p className="pulse-page-subtitle">
-                Add common goals in one click, then combine them into funnels.
-              </p>
-            </div>
+              </select>
+            </label>
+          ))}
+          <div className={styles.actions}>
+            {steps.length < Math.min(goals.length, 8) && <button type="button" className="pulse-action-button" onClick={() => setSteps([...steps, ''])}>Add step</button>}
+            {steps.length > 2 && <button type="button" className="pulse-action-button" onClick={() => setSteps(steps.slice(0, -1))}>Remove last step</button>}
           </div>
-          <div className="pulse-recipe-grid">
-            {recipes.map((recipe) => (
-              <div key={recipe.id} className="pulse-recipe-card">
-                <div>
-                  <strong>{recipe.name}</strong>
-                  <p>{recipe.description}</p>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <Badge size="sm" variant="default">{recipe.type}</Badge>
-                  <Button variant="secondary" size="sm" onClick={() => applyRecipe(recipe.id)}>
-                    {recipeStatus[recipe.id] || 'Add'}
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="pulse-section">
-          <Title level="h3" size="sm">Goal Results</Title>
-          {goalReports.length === 0 ? (
-            <div className="pulse-empty-state" style={{ marginTop: '1rem' }}>
-              No goal results for this date range.
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gap: '0.75rem', marginTop: '1rem' }}>
-              {goalReports.map((goal) => (
-                <Card key={goal.id} variant="bordered">
-                  <Card.Body>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-                      <strong>{goal.name}</strong>
-                      <span>{goal.count.toLocaleString()} conversions</span>
-                    </div>
-                    <p style={{ color: 'var(--pulse-text-secondary)', fontSize: '0.8125rem', marginTop: '0.375rem' }}>
-                      {goal.uniqueVisits.toLocaleString()} visits {goal.legacyCount > 0 ? `; ${goal.legacyCount} legacy rows excluded from visit-based math` : ''}
-                    </p>
-                  </Card.Body>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="pulse-section">
-          <Title level="h3" size="sm">Funnel Results</Title>
-          {funnelReports.length === 0 ? (
-            <div className="pulse-empty-state" style={{ marginTop: '1rem' }}>
-              Create a funnel with at least two goals to see conversion results.
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gap: '1rem', marginTop: '1rem' }}>
-              {funnelReports.map((funnel) => (
-                <Card key={funnel.id} variant="shadow">
-                  <Card.Body>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-                      <div><strong>{funnel.name}</strong> <Badge size="sm" variant="info">{funnel.mode}</Badge></div>
-                      <span>{funnel.conversionRate.toFixed(2)}% conversion</span>
-                    </div>
-                    <div className="pulse-funnel-steps">
-                      {funnel.steps.map((step) => (
-                        <div key={step.goalId} className="pulse-funnel-step">
-                          <span>{step.position}</span>
-                          <span style={{ overflowWrap: 'anywhere' }}>{step.name}</span>
-                          <span>{step.count.toLocaleString()}</span>
-                          <span style={{ color: 'var(--pulse-text-secondary)' }}>{step.dropoffRate.toFixed(1)}% drop</span>
-                        </div>
-                      ))}
-                    </div>
-                  </Card.Body>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </PageTransition>
+        </>}
+        {error && <p role="alert">Couldn’t save the {kind}. Check your entries and try again.</p>}
+        <footer className={styles.actions}>
+          <button type="button" className="pulse-action-button" disabled={busy} onClick={close}>Cancel</button>
+          <button type="submit" className="pulse-action-button primary" disabled={busy || !valid}>{busy ? 'Saving…' : `Add ${kind}`}</button>
+        </footer>
+      </form>
+    </WorkspaceDialog>
   );
+}
+
+function Recipes({ siteId, onSave }: { siteId: string; onSave: () => void }) {
+  const report = useDashboardResource<GoalRecipe[]>('/api/goals/recipes');
+  const [states, setStates] = useState<Record<string, string>>({});
+
+  async function apply(id: string) {
+    setStates((current) => ({ ...current, [id]: 'Adding…' }));
+    try {
+      const data = await add('/api/goals/recipes', { siteId, recipeIds: [id] });
+      const status = data.results?.[0]?.status === 'skipped' ? 'Already added' : 'Added';
+      setStates((current) => ({ ...current, [id]: status }));
+      onSave();
+    } catch {
+      setStates((current) => ({ ...current, [id]: 'Retry' }));
+    }
+  }
+
+  return (
+    <details className={styles.recipes}>
+      <summary>Conversion recipes</summary>
+      <p>Add a predefined goal when its path or event matches the one on your site.</p>
+      <ReportContent report={{ siteId, ...report }}>
+        <div className="pulse-recipe-grid">
+          {report.data?.map((recipe) => (
+            <div className="pulse-recipe-card" key={recipe.id}>
+              <div>
+                <strong>{recipe.name}</strong>
+                <p>{recipe.description}</p>
+                <code>{recipe.path || recipe.eventName}{recipe.matchType === 'prefix' && '*'}{recipe.propertyKey && ` · ${recipe.propertyKey}=${recipe.propertyValue}`}</code>
+              </div>
+              <div className={styles.actions}>
+                <button className="pulse-action-button" onClick={() => apply(recipe.id)}
+                  disabled={!!states[recipe.id] && states[recipe.id] !== 'Retry'}
+                  aria-label={`${states[recipe.id] || 'Add'} · ${recipe.name}`}>
+                  {states[recipe.id] || 'Add'}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </ReportContent>
+    </details>
+  );
+}
+
+const goalColumns = [
+  { key: 'name', header: 'Goal', render: (name: unknown, row: Record<string, unknown>) => (
+    <div className={styles.goal}>
+      <strong>{String(name)}</strong>
+      <code>{String(row.path || row.eventName || '')}</code>
+      {Number(row.legacyCount) > 0 && <small>{Number(row.legacyCount).toLocaleString()} legacy records excluded from visit counts</small>}
+    </div>
+  ) },
+  { key: 'count', header: 'Conversions' },
+  { key: 'uniqueVisits', header: 'Visits' },
+];
+
+function Funnel({ funnel }: { funnel: FunnelReport }) {
+  return (
+    <article className={styles.funnel}>
+      <header>
+        <div>
+          <h3>{funnel.name}</h3>
+          <p>{funnel.mode === 'strict' ? 'Strict' : 'Sequential'} · {funnel.completions.toLocaleString()} of {funnel.entrants.toLocaleString()} visits converted</p>
+        </div>
+        <strong>{funnel.entrants ? `${funnel.conversionRate.toFixed(1)}%` : '—'}</strong>
+      </header>
+      <ol className="pulse-funnel-steps">
+        {funnel.steps.map((step, i) => (
+          <li key={step.goalId} className="pulse-funnel-step">
+            <span>{step.position}</span>
+            <span>{step.name}</span>
+            <span>{step.count.toLocaleString()}</span>
+            <span>{i > 0 && funnel.steps[i - 1].count ? `${step.dropoffRate.toFixed(1)}% drop` : '—'}</span>
+            <div aria-hidden="true"><i style={{ width: `${funnel.entrants ? step.count / funnel.entrants * 100 : 0}%` }} /></div>
+          </li>
+        ))}
+      </ol>
+    </article>
+  );
+}
+
+function SiteFunnels() {
+  const goals = useSiteReport<GoalReport[]>('goals');
+  const funnels = useSiteReport<FunnelReport[]>('funnels');
+  const { siteId } = goals;
+  const { canManage } = useDashboard();
+  const [editor, setEditor] = useState<Editor>();
+  const [message, setMessage] = useState('');
+  const goalCount = goals.data?.length ?? 0;
+  const hasFunnels = !!funnels.data?.length;
+
+  function saved() {
+    if (editor === 'goal') goals.retry();
+    else funnels.retry();
+    setMessage(editor === 'goal' ? 'Goal added.' : 'Funnel added.');
+    setEditor(undefined);
+  }
+
+  return (
+    <div className="pulse-page">
+      <SiteReportHeader title="Funnels" description="Goals and conversions" range={goals} />
+      {canManage && siteId && (
+        <div className={styles.toolbar}>
+          <p role="status">{!goals.loading && !goals.error && (goalCount < 2 ? 'Add at least two goals to build a funnel.' : message)}</p>
+          <div className={styles.actions}>
+            <button className={`pulse-action-button${goalCount < 2 ? ' primary' : ''}`} onClick={() => setEditor('goal')}><DashboardIcon name="plus" />Create goal</button>
+            <button className={`pulse-action-button${goalCount >= 2 ? ' primary' : ''}`} disabled={goalCount < 2} onClick={() => setEditor('funnel')}><DashboardIcon name="funnels" />Create funnel</button>
+          </div>
+        </div>
+      )}
+      <ReportContent report={funnels}>
+        {hasFunnels && <section className="pulse-section">
+          <h2 className={styles.heading}>Funnel results</h2>
+          {funnels.data?.map((funnel) => <Funnel key={funnel.id} funnel={funnel} />)}
+        </section>}
+      </ReportContent>
+      {siteId && (
+        <ReportContent report={goals}>
+          {goalCount ? (
+            <section className="pulse-section">
+              <h2 className={styles.heading}>Goal results</h2>
+              <ReportTable columns={goalColumns} data={goals.data ?? []} label="Goal conversions and visits" />
+            </section>
+          ) : (
+            <section className="pulse-overview-state pulse-section">
+              <DashboardIcon name="funnels" width={30} height={30} />
+              <h2>No goals yet</h2>
+              <p>{canManage ? 'Choose an action to measure, such as opening the pricing page or signing up. Use a recipe below or create a custom goal.' : 'Goals and funnels will appear here once a workspace admin has added them.'}</p>
+            </section>
+          )}
+        </ReportContent>
+      )}
+      {canManage && siteId && <Recipes siteId={siteId} onSave={goals.retry} />}
+      {canManage && siteId && editor && (
+        <CreateDialog kind={editor} siteId={siteId} goals={goals.data ?? []} close={() => setEditor(undefined)} saved={saved} />
+      )}
+    </div>
+  );
+}
+
+export default function FunnelsPage() {
+  const { selectedSite } = useDashboard();
+  return <SiteFunnels key={selectedSite?.id} />;
 }

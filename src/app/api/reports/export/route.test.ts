@@ -19,8 +19,11 @@ beforeEach(() => {
   const rows = Array.from({ length: 1034 }, (_, i) => ({
     pathname: `/p-${i}`, views: BigInt(3), visitors: BigInt(2),
   }));
-  query.mockImplementation(async (parts, _filter, limit, offset) =>
-    parts.join('').includes('FROM "Event"') ? [] : rows.slice(offset, offset + limit));
+  query.mockImplementation(async (parts, _filter, order, limit, offset) => {
+    if (parts.join('').includes('FROM "Event"')) return [];
+    expect(order.sql).toBe('views DESC, "pathname"');
+    return rows.slice(offset, offset + limit);
+  });
 });
 
 it('streams all page groups with a stable JSON envelope alongside other reports', async () => {
@@ -39,6 +42,18 @@ it('continues CSV row numbering between batches', async () => {
   expect(text).toContain('"pages","data[1033]","pathname","/p-1033"');
   expect(text.match(/"pathname"/g)).toHaveLength(1034);
   expect(query).toHaveBeenCalledTimes(2);
+});
+
+it('keeps the selection order when streamed pages precede other reports', async () => {
+  query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+  const { data } = await (await download('json', 'pages,events')).json();
+  expect(Object.keys(data)).toEqual(['pages', 'events']);
+  expect(data.pages).toEqual({ data: [], total: 0, page: 1, limit: 0 });
+  query.mockResolvedValueOnce([{ name: 'signup', count: BigInt(2), visitors: BigInt(2) }]);
+  const csv = await (await download('csv', 'pages,events')).text();
+  expect(csv).toContain('"events","[0]","name","signup"');
+  expect(csv.indexOf('"pages","data[1033]"')).toBeGreaterThan(0);
+  expect(csv.indexOf('"pages","data[1033]"')).toBeLessThan(csv.indexOf('"events"'));
 });
 
 it('keeps empty pages valid and rejects unknown selections', async () => {

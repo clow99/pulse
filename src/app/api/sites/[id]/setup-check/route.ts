@@ -16,7 +16,7 @@ export async function GET(_request: Request, context: RouteContext) {
     }
 
     const { id } = await context.params;
-    const access = await verifySiteAccess(session.user.id, id);
+    const access = await verifySiteAccess(session.user.id, id, ['owner', 'admin']);
     if (!access) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }

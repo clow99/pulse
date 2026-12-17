@@ -646,6 +646,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   min-height: 9rem;
   padding: 2rem;
   border: 1px dashed var(--pulse-border);
@@ -1283,7 +1284,6 @@ a {
 
 @media (min-width: 768px) {
   .pulse-dashboard-layout:has(.pulse-chat-toggle) .pulse-sidebar-footer { padding-bottom: 64px; }
-  .pulse-sidebar-footer > a.pulse-mobile-manage { display: none; }
   .pulse-chat-toggle {
     inset: auto auto 14px 12px;
     z-index: 61;
@@ -1305,6 +1305,7 @@ a {
 }
 
 .pulse-report-table {
+  scroll-margin-top: 80px;
   max-width: 100%;
   overflow: auto;
 }
@@ -1342,6 +1343,11 @@ a {
   justify-content: center;
   border-radius: 12px;
   z-index: 10;
+}
+.pulse-report-table-shell .pulse-loading-overlay {
+  align-items: flex-start;
+  padding-top: 5rem;
+  pointer-events: none;
 }
 
 .pulse-date-range {
@@ -1845,136 +1851,6 @@ a {
 .pulse-uptime-meter { flex: 1; height: 8px; background: var(--pulse-danger); overflow: hidden; border-radius: 3px; }
 .pulse-uptime-meter > span { display: block; height: 100%; background: var(--pulse-success); }
 
-/* ===== Uptime Status Banner (Uptime Page) ===== */
-
-.pulse-uptime-status-banner {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem;
-  background: var(--pulse-bg-card);
-  border: 1px solid var(--pulse-border);
-  border-radius: 12px;
-}
-
-.pulse-uptime-status-banner[data-status="up"] {
-  border-color: rgba(34, 197, 94, 0.3);
-}
-
-.pulse-uptime-status-banner[data-status="down"] {
-  border-color: rgba(239, 68, 68, 0.3);
-}
-
-.pulse-uptime-status-dot-lg {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  position: relative;
-}
-
-.pulse-uptime-status-dot-lg::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  background: inherit;
-  opacity: 0.3;
-}
-
-.pulse-uptime-status-text {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--pulse-text-primary);
-}
-
-/* ===== Uptime Timeline ===== */
-
-.pulse-uptime-timeline-container {
-  background: var(--pulse-bg-card);
-  border: 1px solid var(--pulse-border);
-  border-radius: 12px;
-  padding: 1.25rem;
-}
-
-.pulse-uptime-timeline-empty {
-  text-align: center;
-  padding: 2rem;
-  color: var(--pulse-text-secondary);
-  font-size: 0.8125rem;
-}
-
-.pulse-uptime-bars {
-  display: flex;
-  align-items: center;
-  gap: min(0.3%, 3px);
-  padding: 0.5rem 0;
-}
-
-.pulse-uptime-bar {
-  flex: 1;
-  height: 36px;
-  min-width: 0;
-  border-radius: 3px;
-  cursor: pointer;
-  position: relative;
-  transition: transform 0.1s, opacity 0.1s;
-}
-
-.pulse-uptime-bar:hover {
-  transform: scaleY(1.25);
-  opacity: 0.9;
-}
-
-.pulse-uptime-bar-tooltip {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--pulse-bg-secondary);
-  border: 1px solid var(--pulse-border);
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.75rem;
-  color: var(--pulse-text-primary);
-  white-space: nowrap;
-  z-index: 20;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  pointer-events: none;
-}
-
-.pulse-uptime-bars-footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 0.5rem;
-  font-size: 0.6875rem;
-  color: var(--pulse-text-secondary);
-}
-
-.pulse-uptime-bars-date {
-  flex-shrink: 0;
-}
-
-.pulse-uptime-bars-legend {
-  display: flex;
-  gap: 1rem;
-}
-
-.pulse-uptime-bars-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.pulse-uptime-bars-legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  flex-shrink: 0;
-}
 
 /* Privacy, terms and accessibility */
 .pulse-policy-header, .pulse-policy-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem max(1.25rem, calc((100% - 72rem) / 2)); border-block: 1px solid var(--pulse-border); }
@@ -2021,25 +1897,6 @@ a {
 }
 .pulse-workspace-bar .pulse-menu-trigger, .pulse-mobile-brand { display: none; }
 .pulse-manage-sites { grid-area: manage; }
-.pulse-site-context { grid-area: site; position: relative; display: flex; align-items: center; min-width: 0; }
-.pulse-site-context svg { position: absolute; left: 9px; width: 14px; color: var(--pulse-text-secondary); pointer-events: none; }
-.pulse-site-context svg:last-child { left: auto; right: 7px; }
-.pulse-site-context select {
-  appearance: none;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 38px;
-  width: 100%;
-  padding: 6px 24px 6px 29px;
-  border: 1px solid var(--pulse-border);
-  border-radius: 7px;
-  color: var(--pulse-text-primary);
-  background: var(--pulse-bg-card);
-  font: inherit;
-  font-size: 13px;
-  text-overflow: ellipsis;
-  cursor: pointer;
-}
 .pulse-manage-sites { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; color: var(--pulse-text-secondary); border-radius: 6px; }
 .pulse-manage-sites:hover { color: var(--pulse-text-primary); background: var(--pulse-bg-card); }
 .pulse-dashboard-layout button, .pulse-dashboard-layout select, .pulse-dashboard-layout input { font-family: inherit; }
@@ -2142,6 +1999,8 @@ a {
 .pulse-panel-heading > a, .pulse-overview-signals > a, .pulse-inline-empty a { display: inline-flex; align-items: center; gap: 6px; color: var(--pulse-text-secondary); font-size: 12px; }
 .pulse-panel-heading > a:hover, .pulse-overview-signals > a:hover, .pulse-inline-empty a:hover { color: var(--pulse-accent); }
 .pulse-traffic-card { margin-bottom: 16px; }
+/* A hidden Recharts tooltip can retain its old coordinates after a resize. */
+.pulse-dashboard-layout .recharts-responsive-container { overflow: clip; overflow-clip-margin: 4px; }
 .pulse-traffic-heading { flex-wrap: wrap; gap: 10px 22px; margin-bottom: 10px; }
 .pulse-traffic-heading h2 { margin-right: auto; }
 .pulse-traffic-heading h2 span { margin-left: 9px; color: var(--pulse-text-muted); font: 11px var(--pulse-mono); letter-spacing: 0; }
@@ -2227,9 +2086,11 @@ a {
     inset: var(--context-height) auto auto 0;
     width: calc(var(--rail-width) - 1px);
     height: var(--selector-height);
-    padding-right: 6px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'org' 'site';
     border-bottom: 1px solid var(--pulse-border);
   }
+  .pulse-workspace-bar .pulse-manage-sites { display: none; }
   .pulse-sidebar-brand { border: 0; }
   .pulse-sidebar-nav { margin-top: var(--selector-height); }
   body:has(.pulse-dashboard-layout) > .pulse-policy-footer { margin-left: 214px; }
@@ -2259,13 +2120,13 @@ a {
   .pulse-dashboard-layout:has(#dashboard-assistant:not(:empty)) .pulse-manage-sites { visibility: hidden; }
   .pulse-workspace-bar .pulse-menu-trigger { display: grid; grid-area: menu; border-color: transparent; background: transparent; }
   .pulse-workspace-label { padding-left: 3px; font-size: 11px; }
-  .pulse-site-context select { min-height: 32px; padding-block: 3px; }
   .pulse-dashboard-layout .dashboard-main { padding-top: var(--context-height); }
   .pulse-range-presets { gap: 0; }
   .pulse-range-presets button { padding: 7px 9px; }
   .pulse-overview-metrics .pulse-stat-card > div { padding: 0 14px; gap: 6px; }
   .pulse-overview-page .pulse-chart-container { padding: 16px; }
-  .pulse-uptime-summary-card { padding: 14px; }
+  .pulse-uptime-summary-card { padding: 14px 36px 14px 14px; position: relative; }
+  .pulse-uptime-summary-card > svg { position: absolute; right: 12px; }
   .pulse-metric-skeletons { gap: 12px; }
 }
 @media (max-width: 560px) {
@@ -2274,17 +2135,16 @@ a {
   .pulse-dashboard-layout .pulse-overview-heading .pulse-action-button { font-size: 12px; gap: 5px; padding: 8px; }
   .pulse-overview-heading .primary span { display: none; }
   .pulse-overview-heading .pulse-icon-button, .pulse-overview-heading .primary { width: 36px; }
-  .pulse-overview-title { gap: 6px; }
+  .pulse-overview-title { gap: 6px; flex-basis: 100%; flex-direction: row; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .pulse-date-toggle { flex-grow: 1; }
   .pulse-update-time { font-size: 10px; gap: 4px; }
   .pulse-traffic-heading { gap: 4px; }
   .pulse-chart-legend { order: 1; flex: 1 0 100%; gap: 20px; }
   .pulse-overview-table th:first-child { width: 48%; }
   .pulse-overview-metrics .pulse-stat-value { font-size: 22px; }
-  .pulse-uptime-meter { min-width: 20%; }
+  .pulse-uptime-meter { flex: 1 0 100%; order: 1; height: 5px; }
 }
 @media (max-width: 380px) {
-  .pulse-overview-title { flex-basis: 100%; flex-direction: row; justify-content: space-between; align-items: center; margin-bottom: 5px; }
-  .pulse-date-toggle { flex-grow: 1; }
   .pulse-workspace-bar { gap: 0; padding-inline: 7px; grid-template-columns: auto minmax(0, 1fr) 38px 38px; }
   .pulse-chat-toggle { right: 45px; }
   .pulse-dashboard-layout .pulse-report-table :is(th, td) { padding-inline: 5px; }
@@ -2294,7 +2154,6 @@ a {
   .pulse-overview-metrics .pulse-stat-card > div { align-content: flex-start; padding-inline: 11px; }
   .pulse-overview-metrics .pulse-stat-foot:has(.pulse-stat-change) { flex-basis: 100%; }
   .pulse-mobile-brand img { width: 66px; height: auto; }
-  .pulse-site-context { margin-right: 4px; }
   .pulse-traffic-heading h2 span { display: block; margin: 3px 0 0; }
 }
 @media (prefers-reduced-motion: reduce) { .pulse-dashboard-layout *, .pulse-dashboard-layout *::before, .pulse-dashboard-layout *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
@@ -2353,6 +2212,7 @@ a {
 }
 .pulse-dashboard-layout .pulse-page-header { padding-bottom: 22px; border-bottom: 1px solid var(--pulse-border); margin-bottom: 22px; gap: 18px; }
 .pulse-dashboard-layout .pulse-page-title-group { gap: 8px; }
+.pulse-dashboard-layout .pulse-page-subtitle strong { font-weight: 550; color: var(--pulse-text-body); overflow-wrap: anywhere; }
 .pulse-range-summary { display: flex; align-items: center; gap: 8px; color: var(--pulse-text-secondary); font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .pulse-range-summary svg { color: var(--pulse-text-muted); flex-shrink: 0; }
 .pulse-range-custom { margin-top: 2px; padding: 16px; box-shadow: 0 12px 28px #0003; }
@@ -2383,6 +2243,7 @@ a {
 .pulse-results-count { margin-left: auto; align-self: center; color: var(--pulse-text-secondary); font-size: 12px; }
 .pulse-table-scroll { max-width: 100%; overflow-x: auto; border-radius: 6px; }
 .pulse-dashboard-layout .pulse-report-table table { min-width: 540px; width: 100%; }
+.pulse-dashboard-layout .pulse-report-table table:not(:has(th:nth-child(5))) { min-width: 0; }
 .pulse-report-table table { border-collapse: collapse; }
 .pulse-report-table th, .pulse-report-table td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--pulse-border); line-height: 1.6; }
 .pulse-report-table tbody tr:last-child td { border-bottom: 0; }
@@ -2432,7 +2293,7 @@ a {
 @media (max-width: 1080px) { .pulse-breakdown-layout:has(.pulse-ranking) { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) {
   .pulse-funnel-step { grid-template-columns: 1.25rem minmax(0, 1fr) auto; gap: 4px 8px; }
-  .pulse-funnel-step > span:last-child { grid-column: 2 / -1; font-size: 12px; }
+  .pulse-funnel-step > span:nth-child(4) { grid-column: 2 / -1; text-align: left; }
   .pulse-breakdown-layout :is(th, td) { padding: 10px 8px; }
 }
 
@@ -2444,11 +2305,8 @@ a {
   .pulse-date-picker { max-width: 100%; }
   .pulse-range-custom > button { flex: 1; min-height: 44px; }
   .pulse-dashboard-layout .pulse-report-table-shell { padding: 0; }
-  .pulse-dashboard-layout .pulse-report-table table:not(:has(th:nth-child(5))) { min-width: 0; }
   .pulse-report-table :is(th, td) { padding: 11px 8px; }
   .pulse-table-sort { gap: 4px; }
-  .pulse-uptime-bars-legend { order: 1; flex-basis: 100%; justify-content: center; flex-wrap: wrap; }
-  .pulse-uptime-status-banner { flex-wrap: wrap; }
   .pulse-overview-metrics .pulse-stat-value { max-width: 100%; }
   .pulse-overview-table td { overflow-wrap: anywhere; }
   .pulse-history-scroll :is(th, td) { padding: 10px 6px; }

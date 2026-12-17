@@ -12,7 +12,7 @@ export default function TechnologyPage() {
     <BreakdownReport
       title="Technology"
       report="technology"
-      description="Compare the browsers, devices, and languages your visitors use."
+      description="Browsers, devices and languages"
       tabs={tabs}
     />
   );

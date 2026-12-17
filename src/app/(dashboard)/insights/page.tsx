@@ -1,103 +1,85 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { Button, Card, Title, Badge } from '@velocityuikit/velocityui';
-import { PageTransition } from '@/components/motion';
+import { useState } from 'react';
+import Link from 'next/link';
+import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
+import { useDashboard } from '@/components/dashboard/DashboardShell';
+import { ReportContent } from '@/components/dashboard/ReportContent';
+import { SiteReportHeader } from '@/components/dashboard/SiteReportHeader';
+import { useDashboardResource } from '@/components/dashboard/useSiteReport';
 import type { InsightSummary } from '@/types';
+import styles from './insights.module.css';
 
-const severityVariant: Record<string, 'info' | 'warning' | 'danger'> = {
-  info: 'info',
-  warning: 'warning',
-  critical: 'danger',
-};
+function Insight({ insight, onUpdate }: { insight: InsightSummary; onUpdate: () => void }) {
+  const { canManage } = useDashboard();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-export default function InsightsPage() {
-  const siteId = useSearchParams().get('siteId') || '';
-  const [insights, setInsights] = useState<InsightSummary[]>([]);
-
-  const loadInsights = useCallback(async () => {
-    if (!siteId) return;
-    const res = await fetch(`/api/insights?siteId=${siteId}`);
-    if (res.ok) setInsights(await res.json());
-  }, [siteId]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadInsights();
-  }, [loadInsights]);
-
-  async function updateInsight(id: string, action: 'complete' | 'snooze' | 'dismiss') {
-    const res = await fetch(`/api/insights/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action }),
-    });
-    if (res.ok) loadInsights();
+  async function update(action: 'complete' | 'snooze' | 'dismiss') {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const res = await fetch(`/api/insights/${insight.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      if (!res.ok) throw new Error();
+      onUpdate();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <PageTransition>
-      <div className="pulse-page">
-        <div className="pulse-page-header">
-          <div>
-            <Title level="h1" size="lg">Insights</Title>
-            <p style={{ color: 'var(--pulse-text-secondary)', fontSize: '0.875rem', marginTop: '0.25rem' }}>
-              Actionable recommendations from analytics, revenue, uptime, funnel, and performance data.
-            </p>
-          </div>
-        </div>
+    <article className={styles.insight}>
+      <header>
+        <span className={`pulse-insight-severity ${insight.severity}`}>{insight.severity}</span>
+        <time dateTime={insight.createdAt}>{new Date(insight.createdAt).toLocaleString()}</time>
+      </header>
+      <h2>{insight.title}</h2>
+      <p>{insight.body}</p>
+      {insight.impact && <p><strong>Impact</strong> {insight.impact}</p>}
+      {insight.recommendation && <p><strong>Next step</strong> {insight.recommendation}</p>}
+      {Object.keys(insight.evidence || {}).length > 0 && (
+        <details className="pulse-evidence-panel">
+          <summary>Evidence</summary>
+          <pre>{JSON.stringify(insight.evidence, null, 2)}</pre>
+        </details>
+      )}
+      {canManage && (
+        <footer>
+          <button className="pulse-action-button primary" disabled={busy} onClick={() => update('complete')}><DashboardIcon name="check" />Done</button>
+          <button className="pulse-action-button" disabled={busy} onClick={() => update('snooze')}>Snooze for 7 days</button>
+          <button className="pulse-action-button" disabled={busy} onClick={() => update('dismiss')}>Dismiss</button>
+          {failed && <p role="alert">Couldn’t save the change. Please try again.</p>}
+        </footer>
+      )}
+    </article>
+  );
+}
 
-        <div style={{ display: 'grid', gap: '1rem' }}>
-          {insights.length === 0 ? (
-            <Card variant="shadow">
-              <Card.Body>
-                <p style={{ color: 'var(--pulse-text-secondary)', margin: 0 }}>
-                  No active action items. Run the insights job after data has been collected, or come back after Pulse has more signal.
-                </p>
-              </Card.Body>
-            </Card>
-          ) : insights.map((insight) => (
-            <Card key={insight.id} variant="shadow">
-              <Card.Body>
-                <div style={{ display: 'grid', gap: '1rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                    <div>
-                    <Badge variant={severityVariant[insight.severity] ?? 'info'} size="sm">{insight.severity}</Badge>
-                    <h2 style={{ fontSize: '1rem', margin: '0.625rem 0 0.375rem' }}>{insight.title}</h2>
-                    <p style={{ color: 'var(--pulse-text-secondary)', margin: 0 }}>{insight.body}</p>
-                    {insight.impact && (
-                      <p style={{ color: 'var(--pulse-text-primary)', fontSize: '0.875rem', margin: '0.75rem 0 0' }}>
-                        <strong>Impact:</strong> {insight.impact}
-                      </p>
-                    )}
-                    {insight.recommendation && (
-                      <p style={{ color: 'var(--pulse-text-secondary)', fontSize: '0.875rem', margin: '0.5rem 0 0' }}>
-                        <strong style={{ color: 'var(--pulse-text-primary)' }}>Recommended action:</strong> {insight.recommendation}
-                      </p>
-                    )}
-                    <p style={{ color: 'var(--pulse-text-secondary)', fontSize: '0.75rem', margin: '0.75rem 0 0' }}>
-                      Created {new Date(insight.createdAt).toLocaleString()}
-                    </p>
-                  </div>
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    <Button variant="primary" size="sm" onClick={() => updateInsight(insight.id, 'complete')}>Done</Button>
-                    <Button variant="secondary" size="sm" onClick={() => updateInsight(insight.id, 'snooze')}>Snooze</Button>
-                    <Button variant="ghost" size="sm" onClick={() => updateInsight(insight.id, 'dismiss')}>Dismiss</Button>
-                  </div>
-                  </div>
-                  {Object.keys(insight.evidence || {}).length > 0 && (
-                    <details className="pulse-evidence-panel">
-                      <summary>Evidence</summary>
-                      <pre>{JSON.stringify(insight.evidence, null, 2)}</pre>
-                    </details>
-                  )}
-                </div>
-              </Card.Body>
-            </Card>
-          ))}
-        </div>
-      </div>
-    </PageTransition>
+export default function InsightsPage() {
+  const siteId = useDashboard().selectedSite?.id ?? '';
+  const report = useDashboardResource<InsightSummary[]>(siteId ? `/api/insights?siteId=${siteId}` : '');
+  return (
+    <div className="pulse-page">
+      <SiteReportHeader title="Insights" description="Recommendations" />
+      <ReportContent report={{ siteId, ...report }}>
+        {report.data?.length ? report.data.map((item) => (
+          <Insight key={item.id} insight={item} onUpdate={report.retry} />
+        )) : (
+          <section className="pulse-overview-state">
+            <DashboardIcon name="insights" width={30} height={30} />
+            <h2>No active recommendations</h2>
+            <p>Pulse looks for changes in traffic, conversions, uptime and performance. New recommendations will appear here.</p>
+            <Link className="pulse-action-button" href={`/overview?siteId=${siteId}`}>View overview <DashboardIcon name="arrow" /></Link>
+          </section>
+        )}
+      </ReportContent>
+    </div>
   );
 }

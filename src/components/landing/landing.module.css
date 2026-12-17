@@ -150,6 +150,7 @@
 .hero {
   position: relative;
   isolation: isolate;
+  container-type: inline-size;
   overflow: clip;
   border-bottom: 1px solid var(--line);
   background:
@@ -239,6 +240,7 @@
 .heroActions .primaryButton, .heroActions .textLink { font-size: clamp(.825rem, 1.33vw, 1rem); }
 .heroActions .primaryButton { min-height: clamp(44px, 4.45vw, 54px); gap: 1.1em; padding-inline: 1.25em; }
 .previewFrame {
+  container-type: inline-size;
   --inset: clamp(18px, 2.1vw, 30px);
   min-width: 0;
   overflow: clip;
@@ -308,6 +310,45 @@
   background: var(--accent);
 }
 .tourTabs button:hover { color: var(--text); }
+.sampleProjects {
+  display: grid;
+  list-style: none;
+  margin: .7rem 0;
+  padding: 0;
+}
+.sampleProjects li, .incidentLink { display: flex; align-items: center; gap: 12px; }
+.sampleProjects li { padding-block: clamp(12px, 3cqw, 20px); }
+.sampleProjects li + li { border-top: 1px solid var(--line); }
+.sampleProjects li div { display: grid; gap: 4px; }
+.sampleProjects strong { font-weight: 540; }
+.sampleProjects div span { color: var(--muted); }
+.sampleProjects div:last-child { text-align: right; margin-left: auto; font-variant-numeric: tabular-nums; }
+.sampleProjects div:last-child strong { color: var(--pulse-success); }
+.incidentLink {
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  line-height: 1.5;
+  padding: calc(var(--inset) * .75) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  background: none;
+}
+.incidentLink:hover { color: var(--text); }
+.incidentLink svg { color: var(--accent); flex: none; }
+.incidentLink svg:last-child { margin-left: auto; }
+@container (max-width: 420px) {
+  .tourTabs { justify-content: space-between; gap: 6px; }
+  .sampleProjects { --mark-size: 30px; }
+  .sampleProjects li { gap: 8px; }
+}
+@container (max-width: 300px) {
+  .tourTabs { padding-inline: 12px; }
+  .tourTabs button { font-size: .7rem; }
+  .sampleProjects li { font-size: .7rem; }
+}
 .previewContent { padding: var(--inset) var(--inset) 0; }
 .previewContent:focus-visible { outline-offset: -4px !important; }
 .reportHeader, .chartHeader {
@@ -336,6 +377,9 @@
   line-height: 1.16;
 }
 .change {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
   color: var(--mint);
   background: #23332b;
   padding: 2px 6px;
@@ -953,7 +997,7 @@
     position: absolute;
     left: 50%;
     bottom: -164px;
-    width: 100vw;
+    width: 100cqw;
     height: clamp(238px, 52vw, 340px);
     transform: translateX(-50%);
     z-index: -1;

@@ -1,5 +1,6 @@
 export interface MonitorResult {
   enabled: boolean;
+  overdue?: boolean;
   checks: readonly { isUp: boolean }[];
   incidents: readonly { id: string }[];
 }
@@ -12,6 +13,9 @@ export function projectMonitoringState(services: readonly { monitors: readonly M
   }
   if (!enabled.length) {
     return { label: monitors.length ? 'Monitoring paused' : 'Unmonitored', tone: 'neutral' } as const;
+  }
+  if (enabled.some((monitor) => monitor.overdue)) {
+    return { label: 'Checks overdue', tone: 'pending' } as const;
   }
   if (enabled.some((monitor) => !monitor.checks.length)) {
     return { label: 'Awaiting checks', tone: 'pending' } as const;

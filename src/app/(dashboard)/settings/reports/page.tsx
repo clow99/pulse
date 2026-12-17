@@ -1,10 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSession } from 'next-auth/react';
+import { useEffect, useRef, useState } from 'react';
+import { useDashboardResource } from '@/components/dashboard/useSiteReport';
+import { WorkspaceDialog } from '@/components/dashboard/WorkspaceDialog';
+import { useDashboard } from '@/components/dashboard/DashboardShell';
+import { SettingsSitePicker, useSettingsSite } from '../SettingsSitePicker';
 import { Alert, Badge, Button, Card, Input, Title } from '@velocityuikit/velocityui';
 import { PageTransition } from '@/components/motion';
-import type { SessionUser, SiteWithStats } from '@/types';
+import type { SiteWithStats } from '@/types';
 import { DEFAULT_SHARED_REPORTS, PRODUCT_REPORTS, REPORT_LABELS } from '@/lib/report-catalog';
 import type { ReportKind } from '@/lib/reports';
 import { presetDateRange, reportDateRange, validDateRange } from '@/lib/report-date-range';
@@ -13,7 +16,6 @@ import { SharedReports } from '@/components/shared/SharedReports';
 interface ShareLinkItem {
   id: string;
   name: string;
-  token: string;
   url: string;
   reports: string[];
   revokedAt: string | null;
@@ -35,17 +37,22 @@ interface ScheduledReportItem {
 }
 
 export default function ReportSettingsPage() {
-  const { data: session } = useSession();
-  const user = session?.user as SessionUser | undefined;
-  const orgId = user?.activeOrgId ?? '';
+  const { orgId, canManage } = useDashboard();
 
-  const [sites, setSites] = useState<SiteWithStats[]>([]);
-  const [shareLinks, setShareLinks] = useState<ShareLinkItem[]>([]);
-  const [scheduledReports, setScheduledReports] = useState<ScheduledReportItem[]>([]);
-  const [selectedSiteId, setSelectedSiteId] = useState('');
+  const query = `?orgId=${encodeURIComponent(orgId)}`;
+  const siteList = useDashboardResource<SiteWithStats[]>(`/api/sites${query}`);
+  const links = useDashboardResource<ShareLinkItem[]>(`/api/share-links${query}`);
+  const schedules = useDashboardResource<ScheduledReportItem[]>(`/api/scheduled-reports${query}`);
+  const sites = [...(siteList.data ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  const selectedSite = useSettingsSite(sites);
+  const shareLinks = links.data?.filter((link) => !selectedSite || link.site.id === selectedSite.id);
+  const scheduledReports = schedules.data?.filter((item) => !selectedSite || item.site.id === selectedSite.id);
+  const [revoking, setRevoking] = useState<ShareLinkItem>();
   const [shareName, setShareName] = useState('Client dashboard');
   const [scheduleName, setScheduleName] = useState('Weekly Pulse summary');
-  const [scheduleTarget, setScheduleTarget] = useState('');
+  const [recipient, setRecipient] = useState<{ siteId?: string; value: string }>();
+  const scheduleTarget = recipient && recipient.siteId === selectedSite?.id ? recipient.value : '';
+  const setScheduleTarget = (value: string) => setRecipient({ siteId: selectedSite?.id, value });
   const [scheduleChannelType, setScheduleChannelType] = useState<'email' | 'webhook'>('email');
   const [frequency, setFrequency] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
   const [selectedReports, setSelectedReports] = useState<ReportKind[]>([...DEFAULT_SHARED_REPORTS]);
@@ -56,33 +63,6 @@ export default function ReportSettingsPage() {
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
-  const selectedSite = useMemo(
-    () => sites.find((site) => site.id === selectedSiteId) ?? sites[0],
-    [selectedSiteId, sites]
-  );
-
-  const loadData = useCallback(async () => {
-    if (!orgId) return;
-    const [sitesRes, linksRes, scheduledRes] = await Promise.all([
-      fetch(`/api/sites?orgId=${encodeURIComponent(orgId)}`),
-      fetch(`/api/share-links?orgId=${orgId}`),
-      fetch(`/api/scheduled-reports?orgId=${orgId}`),
-    ]);
-    if (sitesRes.ok) {
-      const data = await sitesRes.json();
-      if (Array.isArray(data)) {
-        setSites(data);
-        setSelectedSiteId((current) => current || data[0]?.id || '');
-      }
-    }
-    if (linksRes.ok) setShareLinks(await linksRes.json());
-    if (scheduledRes.ok) setScheduledReports(await scheduledRes.json());
-  }, [orgId]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
 
   const bundleKey = JSON.stringify([selectedSite?.id, selectedReports]);
   const ready = Boolean(orgId && selectedSite && selectedReports.length);
@@ -142,7 +122,7 @@ export default function ReportSettingsPage() {
   }
 
   async function createShareLink() {
-    if (!ready || !selectedSite) return;
+    if (!canManage || saving || !ready || !selectedSite || !shareName.trim()) return;
     setSaving(true);
     setError(null);
     try {
@@ -159,7 +139,7 @@ export default function ReportSettingsPage() {
         setError(data.error || 'Failed to create share link');
         return;
       }
-      await loadData();
+      links.retry();
     } catch {
       setError('Unable to save this report. Please try again.');
     } finally {
@@ -168,7 +148,7 @@ export default function ReportSettingsPage() {
   }
 
   async function createScheduledReport() {
-    if (!ready || !selectedSite) return;
+    if (!canManage || saving || !ready || !selectedSite || !scheduleName.trim() || !scheduleTarget.trim()) return;
     setSaving(true);
     setError(null);
     try {
@@ -191,7 +171,7 @@ export default function ReportSettingsPage() {
         return;
       }
       setScheduleTarget('');
-      await loadData();
+      schedules.retry();
     } catch {
       setError('Unable to save this report. Please try again.');
     } finally {
@@ -199,18 +179,20 @@ export default function ReportSettingsPage() {
     }
   }
 
-  async function revokeShareLink(id: string) {
-    await fetch(`/api/share-links/${id}`, { method: 'DELETE' });
-    await loadData();
-  }
-
-  async function toggleScheduledReport(report: ScheduledReportItem) {
-    await fetch(`/api/scheduled-reports/${report.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled: !report.enabled }),
-    });
-    await loadData();
+  async function updateReport(url: string, options: RequestInit, reload: () => void) {
+    if (saving || !canManage) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(url, options);
+      if (!res.ok) throw new Error();
+      reload();
+      setRevoking(undefined);
+    } catch {
+      setError('Could not update the report. Refresh the list and try again.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function copyUrl(url: string) {
@@ -230,24 +212,24 @@ export default function ReportSettingsPage() {
           <div>
             <Title level="h1" size="lg">Report Sharing</Title>
             <p className="pulse-page-subtitle">
-              Create read-only dashboard links, JSON/CSV exports, and scheduled report definitions.
+              {canManage ? 'Choose a site to export reports, share read-only links or schedule delivery.' : 'Choose a site to download a CSV or JSON report.'}
             </p>
           </div>
         </div>
 
-        {error && <Alert variant="danger" style={{ marginBottom: '1rem' }}>{error}</Alert>}
+        {siteList.error && <LoadError section="sites" retry={siteList.retry} />}
+        {error && !revoking && <Alert variant="danger" style={{ marginBottom: '1rem' }}>{error}</Alert>}
 
         <div className="pulse-settings-grid">
           <Card variant="shadow">
-            <Card.Header><Title level="h3" size="sm">Report Bundle</Title></Card.Header>
+            <Card.Header><Title level="h2" size="sm">Report Bundle</Title></Card.Header>
             <Card.Body>
               <div className="pulse-form-stack">
-                <label className="pulse-label">
-                  Site
-                  <select className="pulse-select" value={selectedSite?.id || ''} onChange={(e) => { setPreview(undefined); setSelectedSiteId(e.target.value); }}>
-                    {sites.map((site) => <option key={site.id} value={site.id}>{site.name || site.domain}</option>)}
-                  </select>
-                </label>
+                {siteList.loading ? <p role="status">Loading sites…</p> : <SettingsSitePicker sites={sites} allowAll onChange={() => {
+                  setPreview(undefined);
+                  setError(null);
+                  setScheduleTarget('');
+                }} />}
                 <div className="pulse-report-toggle-grid">
                   {PRODUCT_REPORTS.map((report) => (
                     <button
@@ -280,8 +262,8 @@ export default function ReportSettingsPage() {
             </Card.Body>
           </Card>
 
-          <Card variant="shadow">
-            <Card.Header><Title level="h3" size="sm">Create Share Link</Title></Card.Header>
+          {canManage && <Card variant="shadow">
+            <Card.Header><Title level="h2" size="sm">Create Share Link</Title></Card.Header>
             <Card.Body>
               <div className="pulse-form-stack">
                 <Input label="Name" value={shareName} onChange={(event) => setShareName(event.target.value)} fullWidth />
@@ -294,13 +276,13 @@ export default function ReportSettingsPage() {
                 <p className="pulse-page-subtitle">Anyone with the link can view the selected sections.</p>
                 <Button variant="secondary" disabled={!ready || !!downloading} loading={downloading === 'preview'}
                   onClick={() => readBundle('preview')}>{previewing ? 'Hide preview' : 'Preview shared report'}</Button>
-                <Button variant="primary" disabled={!ready || saving} onClick={createShareLink} loading={saving}>Create Share Link</Button>
+                <Button variant="primary" disabled={!ready || saving || !shareName.trim()} onClick={createShareLink} loading={saving}>Create Share Link</Button>
               </div>
             </Card.Body>
-          </Card>
+          </Card>}
 
-          <Card variant="shadow">
-            <Card.Header><Title level="h3" size="sm">Schedule Summary</Title></Card.Header>
+          {canManage && <Card variant="shadow">
+            <Card.Header><Title level="h2" size="sm">Schedule Summary</Title></Card.Header>
             <Card.Body>
               <div className="pulse-form-stack">
                 <Input label="Name" value={scheduleName} onChange={(event) => setScheduleName(event.target.value)} fullWidth />
@@ -309,20 +291,21 @@ export default function ReportSettingsPage() {
                   <option value="weekly">Weekly</option>
                   <option value="monthly">Monthly</option>
                 </select>
-                <select aria-label="Delivery channel" className="pulse-select" value={scheduleChannelType} onChange={(event) => setScheduleChannelType(event.target.value as 'email' | 'webhook')}>
+                <select aria-label="Delivery channel" className="pulse-select" value={scheduleChannelType} onChange={(event) => { setScheduleChannelType(event.target.value as 'email' | 'webhook'); setScheduleTarget(''); }}>
                   <option value="email">Email</option>
                   <option value="webhook">Webhook</option>
                 </select>
                 <Input
                   label={scheduleChannelType === 'email' ? 'Email address' : 'Webhook URL'}
+                  disabled={!selectedSite}
                   value={scheduleTarget}
                   onChange={(event) => setScheduleTarget(event.target.value)}
                   fullWidth
                 />
-                <Button variant="primary" disabled={!ready || saving || !scheduleTarget.trim()} onClick={createScheduledReport} loading={saving}>Schedule Report</Button>
+                <Button variant="primary" disabled={!ready || saving || !scheduleName.trim() || !scheduleTarget.trim()} onClick={createScheduledReport} loading={saving}>Schedule Report</Button>
               </div>
             </Card.Body>
-          </Card>
+          </Card>}
         </div>
 
         {previewing && (
@@ -334,9 +317,10 @@ export default function ReportSettingsPage() {
         )}
 
         <div className="pulse-section">
-          <Title level="h3" size="sm">Share Links</Title>
+          <Title level="h2" size="sm">Share Links</Title>
           <div className="pulse-card-list" style={{ marginTop: '1rem' }}>
-            {shareLinks.length === 0 ? <div className="pulse-empty-state">No share links yet.</div> : shareLinks.map((link) => {
+            {links.error ? <LoadError section="share links" retry={links.retry} />
+              : !shareLinks ? <p role="status">Loading links…</p> : shareLinks.length === 0 ? <div className="pulse-empty-state">No share links yet.</div> : shareLinks.map((link) => {
               const expired = !!link.expiresAt && new Date(link.expiresAt) <= new Date();
               const unavailable = link.revokedAt || expired || !link.reports.length;
               return (
@@ -345,10 +329,10 @@ export default function ReportSettingsPage() {
                     <span className="pulse-list-row-title">{link.name}</span>
                     <Badge size="sm" variant={unavailable ? 'default' : 'success'}>{link.revokedAt ? 'Revoked' : expired ? 'Expired' : !link.reports.length ? 'Empty' : 'Active'}</Badge>
                   </span>
-                  <span className="pulse-list-row-meta">{link.site.name || link.site.domain} · {link.reports.join(', ')}{link.expiresAt && ` · Expires ${new Date(link.expiresAt).toLocaleDateString()}`}</span>
+                  <span className="pulse-list-row-meta">{link.site.domain} · {link.reports.join(', ')}{link.expiresAt && ` · Expires ${new Date(link.expiresAt).toLocaleDateString()}`}</span>
                   <div className="pulse-table-actions">
                     <Button variant="secondary" size="sm" disabled={!!unavailable} onClick={() => copyUrl(link.url)}>{copied === link.url ? 'Copied' : 'Copy URL'}</Button>
-                    {!link.revokedAt && <Button variant="danger" size="sm" onClick={() => revokeShareLink(link.id)}>Revoke</Button>}
+                    {canManage && !link.revokedAt && <Button variant="danger" size="sm" disabled={saving} onClick={() => { setError(null); setRevoking(link); }}>Revoke</Button>}
                   </div>
                 </div>
               );
@@ -357,25 +341,56 @@ export default function ReportSettingsPage() {
         </div>
 
         <div className="pulse-section">
-          <Title level="h3" size="sm">Scheduled Reports</Title>
+          <Title level="h2" size="sm">Scheduled Reports</Title>
           <div className="pulse-card-list" style={{ marginTop: '1rem' }}>
-            {scheduledReports.length === 0 ? <div className="pulse-empty-state">No scheduled reports yet.</div> : scheduledReports.map((report) => (
+            {schedules.error ? <LoadError section="scheduled reports" retry={schedules.retry} />
+              : !scheduledReports ? <p role="status">Loading schedules…</p> : scheduledReports.length === 0 ? <div className="pulse-empty-state">No scheduled reports yet.</div> : scheduledReports.map((report) => (
               <div key={report.id} className="pulse-list-row">
                 <span className="pulse-list-row-main">
                   <span className="pulse-list-row-title">{report.name}</span>
                   <Badge size="sm" variant={report.enabled ? 'success' : 'default'}>{report.enabled ? 'Enabled' : 'Paused'}</Badge>
                 </span>
                 <span className="pulse-list-row-meta">
-                  {report.frequency} {report.channelType} to {report.target} · next {report.nextRunAt ? new Date(report.nextRunAt).toLocaleDateString() : 'not scheduled'}
+                  {report.site.domain} · {report.frequency} {report.channelType}
+                  {canManage && report.channelType === 'email' && ` to ${report.target}`}
+                  {report.enabled && report.nextRunAt && ` · Next ${new Date(report.nextRunAt).toLocaleDateString()}`}
                 </span>
-                <Button variant="secondary" size="sm" onClick={() => toggleScheduledReport(report)}>
+                {canManage && <Button variant="secondary" size="sm" disabled={saving} onClick={() => updateReport(
+                  `/api/scheduled-reports/${report.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled: !report.enabled }),
+                  }, schedules.retry)}>
                   {report.enabled ? 'Pause' : 'Enable'}
-                </Button>
+                </Button>}
               </div>
             ))}
           </div>
         </div>
+        {revoking && (
+          <WorkspaceDialog title="Revoke this link?" busy={saving} onClose={() => { setRevoking(undefined); setError(null); }}>
+            <div className="pulse-form-stack">
+              <p>Anyone using “{revoking.name}” to view reports for <strong>{revoking.site.domain}</strong> will lose access.</p>
+              {error && <p role="alert">{error}</p>}
+              <div className="pulse-table-actions">
+                <Button variant="secondary" disabled={saving} onClick={() => { setRevoking(undefined); setError(null); }}>Cancel</Button>
+                <Button variant="danger" disabled={saving} onClick={() => updateReport(
+                  `/api/share-links/${revoking.id}`, { method: 'DELETE' }, links.retry,
+                )}>Revoke link</Button>
+              </div>
+            </div>
+          </WorkspaceDialog>
+        )}
       </div>
     </PageTransition>
+  );
+}
+
+function LoadError({ section, retry }: { section: string; retry: () => void }) {
+  return (
+    <div className="pulse-report-notice" role="alert">
+      Couldn’t load {section}.
+      <button type="button" onClick={retry}>Try again</button>
+    </div>
   );
 }

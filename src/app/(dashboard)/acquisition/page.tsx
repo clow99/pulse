@@ -14,7 +14,7 @@ export default function AcquisitionPage() {
     <BreakdownReport
       title="Acquisition"
       report="acquisition"
-      description="See which referrals, campaigns, and AI sources bring traffic to your site."
+      description="Referrals, campaigns and AI traffic"
       tabs={tabs}
     />
   );

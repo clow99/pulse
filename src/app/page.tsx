@@ -8,7 +8,7 @@ import { PulseLogo } from '@/components/brand/PulseLogo';
 import { DEMO_SNAPSHOT } from '@/lib/demo-data';
 import styles from '@/components/landing/landing.module.css';
 
-const title = 'Pulse — Your website, in focus.';
+const title = 'Pulse — Your sites, in focus.';
 const description =
   'Privacy-first web analytics, uptime monitoring, and AI-source attribution. Explore sample reports and learn about private-preview access.';
 
@@ -92,12 +92,12 @@ export default function LandingPage() {
                 <i aria-hidden="true" /> Privacy-first web analytics
               </p>
               <h1 id="hero-title">
-                Your website,
+                Your sites,
                 <br />
                 <em>in focus.</em>
               </h1>
               <p className={styles.heroDescription}>
-                See where visitors come from, what they do, and how your site holds up.
+                See which sites are online, how visitors find them, and which pages they read.
               </p>
               <div className={styles.heroActions}>
                 <a href="#product" className={styles.primaryButton}>

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { formatAmount, type CurrencyTotal } from '@/lib/revenue';
 import { format, parseISO } from 'date-fns';
-import { useSearchParams } from 'next/navigation';
 import { useDashboard } from '@/components/dashboard/DashboardShell';
 import { StatsCards, type StatItem } from '@/components/dashboard/StatsCards';
 import { TrafficHistory } from '@/components/dashboard/TrafficHistory';
@@ -13,6 +12,7 @@ import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
 import { UptimeSummaryCard } from '@/components/dashboard/UptimeSummaryCard';
 import { useReportDateRange } from '@/components/dashboard/useReportDateRange';
 import { reportDateRange } from '@/lib/report-date-range';
+import styles from './overview.module.css';
 import type {
   StatsOverview,
   TimeseriesPoint,
@@ -52,10 +52,7 @@ interface ReportState {
 }
 
 export default function OverviewPage() {
-  const { sites } = useDashboard();
-  const params = useSearchParams();
-  const site =
-    sites.find((item) => item.id === params.get('siteId')) || sites[0];
+  const { selectedSite: site, canManage } = useDashboard();
   const siteId = site?.id || '';
   const { from, to, setRange } = useReportDateRange();
   const key = `${siteId}:${from}:${to}`;
@@ -225,7 +222,10 @@ export default function OverviewPage() {
         }}
       >
         <div className="pulse-overview-title">
-          <h1>Overview</h1>
+          <div>
+            <h1>Overview</h1>
+            {site && <p className={styles.domain}>{site.domain}</p>}
+          </div>
           {siteId && (
             <span className="pulse-update-time" role="status">
               {loading ? 'Updating…' : error ? 'Unavailable' : `Updated ${updated}`}
@@ -290,13 +290,12 @@ export default function OverviewPage() {
       {!siteId ? (
         <section className="pulse-overview-state">
           <DashboardIcon name="overview" width={36} height={36} />
-          <h2>Connect your first website.</h2>
-          <p>
-            Add your website and install the tracker to see traffic, events, and
-            performance here.
-          </p>
+          <h2>No active sites</h2>
+          <p>{canManage
+            ? 'Add a site or resume tracking on a paused site to see reports here.'
+            : 'Ask an owner or admin to add a site or resume tracking.'}</p>
           <Link className="pulse-action-button primary" href="/settings/sites">
-            Add a website
+            View sites
             <DashboardIcon name="arrow" />
           </Link>
         </section>
@@ -350,31 +349,32 @@ export default function OverviewPage() {
                     </button>
                   </div>
                 )}
-                <StatsCards
+                {data.stats.pageviews > 0 && <StatsCards
                   stats={stats}
                   className="pulse-overview-metrics"
                   staticValues
-                />
+                />}
+                {data.stats.pageviews === 0 ? (
+                  <section className={styles.noTraffic} aria-labelledby="traffic-title">
+                    <div>
+                      <h2 id="traffic-title">No pageviews in this period</h2>
+                      <p>
+                        Uptime checks run separately. To see visits, try a wider date range
+                        {canManage ? ' or check that this site is sending data to Pulse.' : ' or ask an admin to check the tracker.'}
+                      </p>
+                      <div className={styles.actions}>
+                        {canManage && <Link className="pulse-action-button primary" href={`/settings/sites?setup=${siteId}`}>Check tracker setup <DashboardIcon name="arrow" /></Link>}
+                        <Link className="pulse-action-button" href={href('uptime')}><DashboardIcon name="uptime" />View uptime</Link>
+                      </div>
+                    </div>
+                    <div className={styles.symbol} aria-hidden="true"><DashboardIcon name="overview" /></div>
+                  </section>
+                ) : <>
                 <section
                   className="pulse-chart-container pulse-traffic-card"
                   aria-labelledby="traffic-title"
                 >
-                  {data.timeseries.length && data.stats.pageviews > 0 ? (
-                    <TrafficHistory data={data.timeseries} />
-                  ) : (
-                    <div className="pulse-inline-empty">
-                      <DashboardIcon name="overview" width={30} height={30} />
-                      <h2 id="traffic-title">No traffic in this period</h2>
-                      <p>
-                        Try a wider date range, or check that your tracking
-                        script is installed.
-                      </p>
-                      <Link href="/settings/sites">
-                        Check tracker setup
-                        <DashboardIcon name="arrow" />
-                      </Link>
-                    </div>
-                  )}
+                  <TrafficHistory data={data.timeseries} />
                 </section>
                 <div className="pulse-overview-breakdowns">
                   <section className="pulse-chart-container">
@@ -476,12 +476,13 @@ export default function OverviewPage() {
                     </div>
                   </section>
                 </div>
+                </>}
                 <aside className="pulse-overview-side">
                   <UptimeSummaryCard
                     data={report.uptime}
                     href={href('uptime')}
                   />
-                  <section
+                  {(data.stats.pageviews > 0 || !!report.events?.length || !!report.revenue?.byCurrency.length) && <section
                     className="pulse-overview-signals"
                     aria-labelledby="signals-title"
                   >
@@ -497,13 +498,14 @@ export default function OverviewPage() {
                           .toLocaleString() ?? 'Unavailable'}
                       </strong>
                     </div>
-                    <div className="pulse-signal-row">
+                    {data.stats.pageviews > 0 && <div className="pulse-signal-row">
                       <span>Avg. session</span>
                       <strong>
-                        {Math.floor(data.stats.avgSessionDuration / 60)}m{' '}
-                        {Math.floor(data.stats.avgSessionDuration % 60)}s
+                        {data.stats.avgSessionDuration >= 3600
+                          ? `${Math.floor(data.stats.avgSessionDuration / 3600)}h ${Math.floor(data.stats.avgSessionDuration / 60) % 60}m`
+                          : `${Math.floor(data.stats.avgSessionDuration / 60)}m ${Math.floor(data.stats.avgSessionDuration % 60)}s`}
                       </strong>
-                    </div>
+                    </div>}
                     {report.revenue?.byCurrency.map((row) => (
                       <div className="pulse-signal-row" key={row.currency}>
                         <span>Revenue</span>
@@ -514,7 +516,7 @@ export default function OverviewPage() {
                       Explore events
                       <DashboardIcon name="arrow" />
                     </Link>
-                  </section>
+                  </section>}
                 </aside>
                 {!!report.insights?.length && (
                   <section className="pulse-overview-insights">

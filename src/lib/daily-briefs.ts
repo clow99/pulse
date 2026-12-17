@@ -1,6 +1,7 @@
 import { formatAmount, revenueByCurrency } from './revenue';
 import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
+import { reportTimestamp } from './report-timestamp';
 import { getAIProviderConfig, resolveAIProvider, streamChatCompletion } from './ai-providers';
 import { percentile } from './tracking';
 
@@ -52,8 +53,8 @@ async function distinctVisits(siteId: string, from: Date, to: Date) {
     FROM "Pageview"
     WHERE "siteId" = ${siteId}
       AND "visitId" IS NOT NULL
-      AND "timestamp" >= ${from}
-      AND "timestamp" < ${to}
+      AND "timestamp" >= ${reportTimestamp(from)}
+      AND "timestamp" < ${reportTimestamp(to)}
   `;
   return Number(rows[0]?.count ?? 0);
 }

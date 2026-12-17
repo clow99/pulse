@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { parseReportList } from '@/lib/report-catalog';
-import { exportPageBatches, getReportData, parseDateRange, type ReportKind } from '@/lib/reports';
+import { exportPageBatches, parseDateRange, type ReportKind } from '@/lib/reports';
+import { getReportBundle } from '@/lib/report-bundle';
 import { verifySiteAccess } from '@/lib/site-access';
 import { z } from 'zod';
 
@@ -44,10 +45,7 @@ export async function GET(request: Request) {
     }
     const { siteId, format, preview } = parsed.data;
     const includePages = !preview && reports.includes('pages');
-    const data = Object.fromEntries(await Promise.all(
-      reports.filter((kind) => !includePages || kind !== 'pages')
-        .map(async (kind) => [kind, await getReportData(kind, siteId, range)] as const)
-    ));
+    const data = await getReportBundle(reports.filter((kind) => !includePages || kind !== 'pages'), siteId, range);
     const meta = {
       siteId,
       range: { from: range.fromDate.toISOString(), to: range.toDate.toISOString() },
@@ -85,35 +83,43 @@ async function* encodeExport(
   data: Record<string, unknown>,
   pages: ReturnType<typeof exportPageBatches> | null,
 ) {
-  if (format === 'csv') {
-    const rows = [['report', 'section', 'metric', 'value']];
-    for (const [report, value] of Object.entries(data)) flattenCsv(report, '', value, rows);
-    yield csvLines(rows);
-  } else {
-    // All other reports are complete. Only the unbounded page list needs streaming.
-    const fields = Object.entries(data).map(([kind, value]) => `${JSON.stringify(kind)}:${JSON.stringify(value)},`).join('');
-    yield `${JSON.stringify(meta).slice(0, -1)},"data":{${fields}"pages":{"data":[`;
-  }
-  if (!pages) return;
-  let total = 0;
-  for await (const batch of pages) {
+  if (format === 'csv') yield csvLines([['report', 'section', 'metric', 'value']]);
+  else yield `${JSON.stringify(meta).slice(0, -1)},"data":{`;
+
+  // Stream pages in selection order, even when another report follows them.
+  for (const [index, report] of meta.reports.entries()) {
+    if (format === 'json') yield `${index ? ',' : ''}${JSON.stringify(report)}:`;
+    if (report !== 'pages' || !pages) {
+      if (format === 'csv') {
+        const rows: string[][] = [];
+        flattenCsv(report, '', data[report], rows);
+        if (rows.length) yield csvLines(rows);
+      } else yield JSON.stringify(data[report]);
+      continue;
+    }
+
+    if (format === 'json') yield '{"data":[';
+    let total = 0;
+    for await (const batch of pages) {
+      if (format === 'csv') {
+        const rows: string[][] = [];
+        batch.forEach((item, i) => flattenCsv('pages', `data[${total + i}]`, item, rows));
+        yield csvLines(rows);
+      } else {
+        yield (total ? ',' : '') + batch.map((item) => JSON.stringify(item)).join(',');
+      }
+      total += batch.length;
+    }
+    const info = { total, page: 1, limit: total };
     if (format === 'csv') {
       const rows: string[][] = [];
-      batch.forEach((item, i) => flattenCsv('pages', `data[${total + i}]`, item, rows));
+      flattenCsv('pages', '', info, rows);
       yield csvLines(rows);
     } else {
-      yield (total ? ',' : '') + batch.map((item) => JSON.stringify(item)).join(',');
+      yield `],${JSON.stringify(info).slice(1)}`;
     }
-    total += batch.length;
   }
-  const info = { total, page: 1, limit: total };
-  if (format === 'csv') {
-    const rows: string[][] = [];
-    flattenCsv('pages', '', info, rows);
-    yield csvLines(rows);
-  } else {
-    yield `],${JSON.stringify(info).slice(1)}}}`;
-  }
+  if (format === 'json') yield '}}';
 }
 
 function flattenCsv(report: string, path: string, value: unknown, rows: string[][]) {

@@ -1,0 +1,30 @@
+.actions, .toolbar, .funnel header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.toolbar, .funnel header { justify-content: space-between; margin-bottom: 18px; }
+.toolbar p, .form p, .funnel p, .recipes > p { color: var(--pulse-text-secondary); line-height: 1.55; font-size: .88rem; margin: 0; }
+.toolbar p:empty { display: none; }
+.toolbar .actions { margin-left: auto; }
+.heading, .funnel h3 { font-size: 1.2rem; font-weight: 600; letter-spacing: -.03em; margin-bottom: 12px; }
+.form { display: grid; gap: 16px; }
+.form label { display: grid; gap: 8px; font-weight: 500; min-width: 0; }
+.form select { color: var(--pulse-text-primary); background: var(--pulse-bg-secondary); border: 1px solid var(--pulse-border-strong); border-radius: 8px; min-height: 42px; padding-inline: 10px; min-width: 0; font: inherit; max-width: 100%; }
+.form p[role=alert] { color: var(--pulse-danger); }
+.form footer { padding-top: 15px; border-top: 1px solid var(--pulse-border); justify-content: flex-end; }
+.goal { display: grid; gap: 4px; text-align: left; overflow-wrap: anywhere; }
+.goal code, .goal small, .recipes code { font-size: .8rem; color: var(--pulse-text-secondary); }
+.goal strong, .recipes strong { font-size: .93rem; font-weight: 560; }
+.recipes, .funnel { background: var(--pulse-bg-card); border: 1px solid var(--pulse-border); border-radius: 12px; padding: clamp(16px, 2vw, 22px); margin-bottom: 14px; overflow-wrap: anywhere; }
+.recipes summary { font-weight: 560; cursor: pointer; }
+.recipes > p { margin: 8px 0 16px; }
+.recipes code { color: var(--pulse-accent-light); display: block; margin-top: 9px; }
+.funnel header strong { font-size: 1.75rem; font-weight: 580; letter-spacing: -.045em; }
+.funnel h3 { font-size: 1.05rem; margin: 0 0 5px; }
+.funnel ol { list-style: none; padding: 0; margin: 0; font-size: .9rem; }
+.funnel li:last-child { border: none; }
+.funnel li span:first-child, .funnel li span:nth-child(4) { font-size: .82rem; color: var(--pulse-text-secondary); }
+.funnel li span:nth-child(4) { min-width: 84px; text-align: right; }
+.funnel li > div { grid-column: 2 / -1; height: 6px; background: var(--pulse-bg-hover); border-radius: 5px; }
+.funnel li i { display: block; height: 100%; border-radius: inherit; background: var(--pulse-accent); }
+@media (max-width: 600px) {
+  .toolbar .actions { margin-left: 0; }
+  .funnel li span:nth-child(4) { grid-column: 2 / -1; text-align: left; }
+}

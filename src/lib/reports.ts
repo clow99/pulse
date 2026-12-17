@@ -2,6 +2,7 @@ import { RevenueTotals } from './revenue';
 import { Prisma } from '@prisma/client';
 import { subDays } from 'date-fns';
 import { prisma } from './prisma';
+import { reportTimestamp } from './report-timestamp';
 import { calculateBounceRate } from './tracking';
 import { analyzeFunnel, activityMatchesGoal, type Activity, type FunnelDefinition, type GoalDefinition } from './funnel-analysis';
 import { classifyTrafficSource } from './source-attribution';
@@ -55,8 +56,8 @@ export async function countUniquePageviewVisitors(
     SELECT COUNT(DISTINCT "visitId") as count
     FROM "Pageview"
     WHERE "siteId" = ${siteId}
-      AND "timestamp" >= ${fromDate}
-      AND "timestamp" <= ${toDate}
+      AND "timestamp" >= ${reportTimestamp(fromDate)}
+      AND "timestamp" <= ${reportTimestamp(toDate)}
   `;
   return Number(result[0]?.count ?? 0);
 }
@@ -72,23 +73,11 @@ export async function getOverviewReport(siteId: string, range: ReportRange) {
     timestamp: { gte: fromDate, lte: toDate },
   };
 
-  const [visitorsResult, pageviewsCount, prevVisitorsResult, prevPageviewsCount, sessionMetrics] =
+  const [visitors, pageviews, prevVisitors, prevPageviews, sessionMetrics] =
     await Promise.all([
-      prisma.$queryRaw<[{ count: bigint }]>`
-        SELECT COUNT(DISTINCT "visitId") as count
-        FROM "Pageview"
-        WHERE "siteId" = ${siteId}
-          AND "timestamp" >= ${fromDate}
-          AND "timestamp" <= ${toDate}
-      `,
+      countUniquePageviewVisitors(siteId, fromDate, toDate),
       prisma.pageview.count({ where: baseWhere }),
-      prisma.$queryRaw<[{ count: bigint }]>`
-        SELECT COUNT(DISTINCT "visitId") as count
-        FROM "Pageview"
-        WHERE "siteId" = ${siteId}
-          AND "timestamp" >= ${prevFromDate}
-          AND "timestamp" <= ${prevToDate}
-      `,
+      countUniquePageviewVisitors(siteId, prevFromDate, prevToDate),
       prisma.pageview.count({
         where: {
           siteId,
@@ -108,17 +97,12 @@ export async function getOverviewReport(siteId: string, range: ReportRange) {
           FROM "Pageview"
           WHERE "siteId" = ${siteId}
             AND "visitId" IS NOT NULL
-            AND "timestamp" >= ${fromDate}
-            AND "timestamp" <= ${toDate}
+            AND "timestamp" >= ${reportTimestamp(fromDate)}
+            AND "timestamp" <= ${reportTimestamp(toDate)}
           GROUP BY "visitId"
         ) sessions
       `,
     ]);
-
-  const visitors = Number(visitorsResult[0]?.count ?? 0);
-  const pageviews = pageviewsCount;
-  const prevVisitors = Number(prevVisitorsResult[0]?.count ?? 0);
-  const prevPageviews = prevPageviewsCount;
 
   const visitorsChange =
     prevVisitors > 0 ? ((visitors - prevVisitors) / prevVisitors) * 100 : 0;
@@ -132,56 +116,14 @@ export async function getOverviewReport(siteId: string, range: ReportRange) {
   const bounces = Number(sessionMetrics[0]?.bounces ?? 0);
   const bounceRate = calculateBounceRate(sessions, bounces);
   const avgSessionDuration = Number(sessionMetrics[0]?.avg_duration ?? 0);
-  const groupByHour = durationMs <= 2 * 24 * 60 * 60 * 1000;
-
-  const timeseriesData = groupByHour
-    ? await prisma.$queryRaw<
-        { date_trunc: Date; visitors: bigint; pageviews: bigint }[]
-      >`
-        SELECT
-          date_trunc('hour', "timestamp") as date_trunc,
-          COUNT(DISTINCT "visitId")::bigint as visitors,
-          COUNT(*)::bigint as pageviews
-        FROM "Pageview"
-        WHERE "siteId" = ${siteId}
-          AND "timestamp" >= ${fromDate}
-          AND "timestamp" <= ${toDate}
-        GROUP BY date_trunc('hour', "timestamp")
-        ORDER BY date_trunc ASC
-      `
-    : await prisma.$queryRaw<
-        { date_trunc: Date; visitors: bigint; pageviews: bigint }[]
-      >`
-        SELECT
-          date_trunc('day', "timestamp") as date_trunc,
-          COUNT(DISTINCT "visitId")::bigint as visitors,
-          COUNT(*)::bigint as pageviews
-        FROM "Pageview"
-        WHERE "siteId" = ${siteId}
-          AND "timestamp" >= ${fromDate}
-          AND "timestamp" <= ${toDate}
-        GROUP BY date_trunc('day', "timestamp")
-        ORDER BY date_trunc ASC
-      `;
-
-  const timeseries = timeseriesData.map((row) => {
-    const d = new Date(row.date_trunc);
-    const dateStr = groupByHour
-      ? `${d.toISOString().slice(0, 10)} ${String(d.getUTCHours()).padStart(2, '0')}:00`
-      : d.toISOString().slice(0, 10);
-    return {
-      date: dateStr,
-      visitors: Number(row.visitors),
-      pageviews: Number(row.pageviews),
-    };
-  });
+  const timeseries = await trafficHistory(siteId, range);
 
   const [topPages, referrals] = await Promise.all([
     pageRows(siteId, range, undefined, 10, 0),
     prisma.$queryRaw<Array<{ referrer: string; views: bigint; visitors: bigint }>>`
       SELECT "referrer", COUNT(*) AS views, COUNT(DISTINCT "visitId") AS visitors
       FROM "Pageview"
-      WHERE "siteId" = ${siteId} AND "timestamp" BETWEEN ${fromDate} AND ${toDate}
+      WHERE "siteId" = ${siteId} AND "timestamp" BETWEEN ${reportTimestamp(fromDate)} AND ${reportTimestamp(toDate)}
         AND "referrer" <> ''
       GROUP BY "referrer" ORDER BY views DESC, "referrer" LIMIT 10
     `,
@@ -209,16 +151,64 @@ export async function getOverviewReport(siteId: string, range: ReportRange) {
   };
 }
 
-function pageFilter(siteId: string, { fromDate, toDate }: ReportRange, search?: string) {
-  return Prisma.sql`"siteId" = ${siteId} AND "timestamp" BETWEEN ${fromDate} AND ${toDate}
-    ${search ? Prisma.sql`AND "pathname" ILIKE ${'%' + search + '%'}` : Prisma.empty}`;
+async function trafficHistory(siteId: string, { fromDate, toDate }: ReportRange, pathname?: string) {
+  const hourly = toDate.getTime() - fromDate.getTime() <= 2 * 86_400_000;
+  const bucket = hourly ? Prisma.sql`date_trunc('hour', "timestamp")` : Prisma.sql`date_trunc('day', "timestamp")`;
+  const rows = await prisma.$queryRaw<{ period: Date; visitors: bigint; pageviews: bigint }[]>`
+    SELECT ${bucket} AS period, COUNT(DISTINCT "visitId") AS visitors, COUNT(*) AS pageviews
+    FROM "Pageview"
+    WHERE "siteId" = ${siteId}
+      AND "timestamp" BETWEEN ${reportTimestamp(fromDate)} AND ${reportTimestamp(toDate)}
+      ${pathname === undefined ? Prisma.empty : Prisma.sql`AND "pathname" = ${pathname}`}
+    GROUP BY 1 ORDER BY 1
+  `;
+  return rows.map(({ period, visitors, pageviews }) => ({
+    date: hourly ? period.toISOString().slice(0, 16).replace('T', ' ') : period.toISOString().slice(0, 10),
+    visitors: Number(visitors),
+    pageviews: Number(pageviews),
+  }));
 }
 
-async function pageRows(siteId: string, range: ReportRange, search: string | undefined, limit: number, offset: number) {
+export async function getPageDetail(siteId: string, range: ReportRange, pathname: string) {
+  const where = { siteId, pathname, timestamp: { gte: range.fromDate, lte: range.toDate } };
+  const [timeseries, referrers, devices] = await Promise.all([
+    trafficHistory(siteId, range, pathname),
+    prisma.pageview.groupBy({
+      by: ['referrer'], where, _count: { id: true }, take: 5,
+      orderBy: [{ _count: { id: 'desc' } }, { referrer: 'asc' }],
+    }),
+    prisma.pageview.groupBy({
+      by: ['device'], where, _count: { id: true }, take: 5,
+      orderBy: [{ _count: { id: 'desc' } }, { device: 'asc' }],
+    }),
+  ]);
+  return {
+    timeseries,
+    referrers: referrers.map((row) => ({ name: row.referrer || 'Direct or unknown', views: row._count.id })),
+    devices: devices.map((row) => ({ name: row.device || 'Unknown', views: row._count.id })),
+  };
+}
+
+function pageFilter(siteId: string, { fromDate, toDate }: ReportRange, search?: string) {
+  const literal = search?.replace(/[\\%_]/g, '\\$&');
+  return Prisma.sql`"siteId" = ${siteId} AND "timestamp" BETWEEN ${reportTimestamp(fromDate)} AND ${reportTimestamp(toDate)}
+    ${literal ? Prisma.sql`AND "pathname" ILIKE ${'%' + literal + '%'}` : Prisma.empty}`;
+}
+
+interface PageOrder {
+  sort?: 'views' | 'visitors' | 'pathname';
+  direction?: 'asc' | 'desc';
+}
+
+async function pageRows(siteId: string, range: ReportRange, search: string | undefined, limit: number, offset: number, order: PageOrder = {}) {
+  const direction = order.direction === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+  const ordering = order.sort === 'pathname' ? Prisma.sql`"pathname" ${direction}`
+    : order.sort === 'visitors' ? Prisma.sql`visitors ${direction}, "pathname"`
+    : Prisma.sql`views ${direction}, "pathname"`;
   const rows = await prisma.$queryRaw<Array<{ pathname: string; views: bigint; visitors: bigint }>>`
     SELECT "pathname", COUNT(*) AS views, COUNT(DISTINCT "visitId") AS visitors
     FROM "Pageview" WHERE ${pageFilter(siteId, range, search)}
-    GROUP BY "pathname" ORDER BY views DESC, "pathname"
+    GROUP BY "pathname" ORDER BY ${ordering}
     LIMIT ${limit} OFFSET ${offset}
   `;
   return rows.map(({ pathname, views, visitors }) => ({
@@ -229,18 +219,22 @@ async function pageRows(siteId: string, range: ReportRange, search: string | und
 export async function getPagesReport(
   siteId: string,
   range: ReportRange,
-  options: { page?: number; limit?: number; search?: string } = {}
+  options: PageOrder & { page?: number; limit?: number; search?: string } = {}
 ) {
   const page = options.page ?? 1;
   const limit = options.limit ?? 20;
   const [data, count] = await Promise.all([
-    pageRows(siteId, range, options.search, limit, (page - 1) * limit),
-    prisma.$queryRaw<Array<{ count: bigint }>>`
-      SELECT COUNT(DISTINCT "pathname") AS count FROM "Pageview"
+    pageRows(siteId, range, options.search, limit, (page - 1) * limit, options),
+    prisma.$queryRaw<Array<{ count: bigint; views: bigint; visitors: bigint }>>`
+      SELECT COUNT(DISTINCT "pathname") AS count, COUNT(*) AS views,
+        COUNT(DISTINCT "visitId") AS visitors FROM "Pageview"
       WHERE ${pageFilter(siteId, range, options.search)}
     `,
   ]);
-  return { data, total: Number(count[0]?.count ?? 0), page, limit };
+  return {
+    data, total: Number(count[0]?.count ?? 0), page, limit,
+    views: Number(count[0]?.views ?? 0), visitors: Number(count[0]?.visitors ?? 0),
+  };
 }
 
 export async function* exportPageBatches(siteId: string, range: ReportRange) {
@@ -297,8 +291,8 @@ export async function getEventsReport(
         FROM "Event"
         WHERE "siteId" = ${siteId}
           AND "name" = ${name}
-          AND "timestamp" >= ${fromDate}
-          AND "timestamp" <= ${toDate}
+          AND "timestamp" >= ${reportTimestamp(fromDate)}
+          AND "timestamp" <= ${reportTimestamp(toDate)}
       `,
     ]);
 
@@ -312,7 +306,7 @@ export async function getEventsReport(
 
   const grouped = await prisma.$queryRaw<Array<{ name: string; count: bigint; visitors: bigint }>>`
     SELECT "name", COUNT(*) AS count, COUNT(DISTINCT "visitId") AS visitors
-    FROM "Event" WHERE "siteId" = ${siteId} AND "timestamp" BETWEEN ${fromDate} AND ${toDate}
+    FROM "Event" WHERE "siteId" = ${siteId} AND "timestamp" BETWEEN ${reportTimestamp(fromDate)} AND ${reportTimestamp(toDate)}
     GROUP BY "name" ORDER BY count DESC, "name"
   `;
   return grouped.map((row) => ({

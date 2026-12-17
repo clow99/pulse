@@ -1,15 +1,17 @@
 'use client';
 
+import Link from 'next/link';
+import { useDashboard } from '@/components/dashboard/DashboardShell';
 import { useSiteReport } from '@/components/dashboard/useSiteReport';
 import { ReportContent } from '@/components/dashboard/ReportContent';
-import { Title } from '@velocityuikit/velocityui';
-import { PageTransition } from '@/components/motion';
-import { StatsCards } from '@/components/dashboard/StatsCards';
-import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
+import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
+import { SiteReportHeader } from '@/components/dashboard/SiteReportHeader';
 import { ReportTable } from '@/components/dashboard/ReportTable';
 import { UptimeTimeline } from '@/components/dashboard/UptimeTimeline';
 import { UptimeResponseChart } from '@/components/dashboard/UptimeResponseChart';
 import type { UptimeSummary, UptimeTimeseriesPoint, UptimeCheckResult } from '@/types';
+import { availabilitySeries } from './availability';
+import styles from './uptime.module.css';
 
 interface UptimeData {
   summary: UptimeSummary;
@@ -17,188 +19,87 @@ interface UptimeData {
   recentChecks: UptimeCheckResult[];
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  up: 'Operational',
-  down: 'Down',
-  unknown: 'No data',
-};
+const displayTime = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZone: 'UTC', hour12: false,
+});
+
+function timeLabel(value: string) {
+  return <time dateTime={value} title={value}>{displayTime.format(new Date(value))}</time>;
+}
 
 const checksColumns = [
+  { key: 'checkedAt', header: 'Time (UTC)', render: (value: unknown) => timeLabel(String(value)) },
   {
-    key: 'checkedAt',
-    header: 'Time',
-    sortable: false,
-    render: (value: unknown) => {
-      const d = new Date(value as string);
-      return d.toLocaleString();
-    },
+    key: 'isUp', header: 'Status',
+    render: (value: unknown, row: Record<string, unknown>) => (
+      <span className={styles.result} data-up={Boolean(value)}>
+        <DashboardIcon name={value ? 'check' : 'close'} />{value ? 'Up' : 'Down'}
+        {typeof row.error === 'string' && row.error && <small>{row.error}</small>}
+      </span>
+    ),
   },
-  {
-    key: 'isUp',
-    header: 'Status',
-    sortable: false,
-    render: (value: unknown) => {
-      const isUp = value as boolean;
-      return (
-        <span style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.375rem',
-        }}>
-          <span style={{
-            width: 8,
-            height: 8,
-            borderRadius: '50%',
-            backgroundColor: isUp ? 'var(--pulse-success)' : 'var(--pulse-danger)',
-            flexShrink: 0,
-          }} />
-          {isUp ? 'Up' : 'Down'}
-        </span>
-      );
-    },
-  },
-  {
-    key: 'statusCode',
-    header: 'Status Code',
-    sortable: false,
-    render: (value: unknown) => {
-      const code = value as number;
-      return code == null || code === 0 ? 'N/A' : String(code);
-    },
-  },
-  {
-    key: 'responseTime',
-    header: 'Response Time',
-    sortable: false,
-    render: (value: unknown) => value == null ? '—' : `${value}ms`,
-  },
-  {
-    key: 'error',
-    header: 'Error',
-    sortable: false,
-    render: (value: unknown) => {
-      const err = value as string | null;
-      if (!err) return <span style={{ color: 'var(--pulse-text-secondary)' }}>--</span>;
-      return (
-        <span style={{ color: 'var(--pulse-danger)', fontSize: '0.75rem' }}>
-          {err.length > 60 ? `${err.slice(0, 60)}...` : err}
-        </span>
-      );
-    },
-  },
+  { key: 'statusCode', header: 'HTTP', render: (value: unknown) => value ? String(value) : '—' },
+  { key: 'responseTime', header: 'Response', render: (value: unknown) => value == null ? '—' : `${value} ms` },
 ];
 
 export default function UptimePage() {
   const report = useSiteReport<UptimeData>('uptime');
-  const { from, to, setRange, data } = report;
-
+  const { from, to, siteId, loading } = report;
+  const data = report.data ?? report.previousData;
+  const { canManage } = useDashboard();
   const summary = data?.summary;
-  const statusLabel = summary ? STATUS_LABELS[summary.currentStatus] : '--';
-
-  const stats = summary
-    ? [
-        {
-          label: 'Last status in range',
-          value: summary.currentStatus === 'up' ? 1 : 0,
-          change: 0,
-          hideChange: true,
-          formatFn: () => statusLabel,
-        },
-        {
-          label: 'Uptime',
-          value: summary.uptimePercentage,
-          change: 0,
-          hideChange: true,
-          formatFn: (n: number) => summary.totalChecks ? `${n.toFixed(2)}%` : '—',
-        },
-        {
-          label: 'Avg Response',
-          value: summary.avgResponseTime ?? 0,
-          change: 0,
-          hideChange: true,
-          formatFn: (n: number) => summary.avgResponseTime === null ? '—' : `${Math.round(n)}ms`,
-        },
-        {
-          label: 'Total Checks',
-          value: summary.totalChecks,
-          change: 0,
-          hideChange: true,
-        },
-      ]
-    : [];
-
+  const { points, individual } = availabilitySeries(data?.timeseries ?? [], data?.recentChecks ?? []);
+  const descriptor = individual ? `Last ${points.length} checks` : points[0]?.date.includes(' ') ? 'Hourly averages' : 'Daily averages';
   return (
-    <PageTransition>
-      <div className="pulse-page">
-        <div className="pulse-page-header">
-          <div>
-            <Title level="h1" size="lg">Uptime monitor</Title>
-            <p style={{ fontSize: '0.875rem', color: 'var(--pulse-text-secondary)', marginTop: '0.25rem' }}>
-              Track availability and response times for your sites
-            </p>
-          </div>
-          <DateRangePicker from={from} to={to} onChange={setRange} />
-        </div>
-        <ReportContent report={report}>
-          {summary && (
-            <div className="pulse-section">
-              <div className="pulse-uptime-status-banner" data-status={summary.currentStatus}>
-                <span
-                  className="pulse-uptime-status-dot-lg"
-                  style={{
-                    backgroundColor: summary.currentStatus === 'up'
-                      ? 'var(--pulse-success)'
-                      : summary.currentStatus === 'down'
-                        ? 'var(--pulse-danger)'
-                        : 'var(--pulse-text-secondary)',
-                  }}
-                />
-                <span className="pulse-uptime-status-text">
-                  {statusLabel}
-                </span>
-                {summary.lastCheck && (
-                  <span style={{ fontSize: '0.75rem', color: 'var(--pulse-text-secondary)' }}>
-                    Last check in range {new Date(summary.lastCheck.checkedAt).toLocaleString()}
-                  </span>
-                )}
+    <div className={`pulse-page ${styles.page}`}>
+      <SiteReportHeader title="Uptime" description="Availability and response times" range={report} />
+      <ReportContent report={{ ...report, loading: loading && !data }}>
+        {summary && summary.totalChecks > 0 ? (
+          <div className={styles.stack} aria-busy={loading}>
+            <dl className={styles.metrics}>
+              <div>
+                <dt>Last check in range</dt>
+                <dd data-state={summary.currentStatus}>
+                  {summary.currentStatus === 'up' ? 'Up' : summary.currentStatus === 'down' ? 'Down' : 'Unknown'}
+                  {summary.lastCheck && <small>{timeLabel(summary.lastCheck.checkedAt)} UTC</small>}
+                </dd>
               </div>
-            </div>
-          )}
-
-          {stats.length > 0 && (
-            <div className="pulse-section">
-              <StatsCards stats={stats} className="pulse-overview-metrics" staticValues />
-            </div>
-          )}
-
-          {data?.timeseries && data.timeseries.length > 0 && (
-            <div className="pulse-section">
-              <UptimeTimeline data={data.timeseries} />
-            </div>
-          )}
-
-          {data?.timeseries && data.timeseries.length > 0 && (
-            <div className="pulse-section">
-              <div className="pulse-chart-container">
-                <div className="pulse-section-header" style={{ marginBottom: '1rem' }}>
-                  <Title level="h3" size="sm">Response Time</Title>
+              <div><dt>Uptime</dt><dd>{summary.uptimePercentage.toFixed(2)}%</dd></div>
+              <div><dt>Avg. response</dt><dd>{summary.avgResponseTime === null ? '—' : `${summary.avgResponseTime} ms`}</dd></div>
+              <div><dt>Total checks</dt><dd>{summary.totalChecks.toLocaleString()}</dd></div>
+            </dl>
+            {points.length > 1 && (
+              <UptimeTimeline key={`${siteId}:${from}:${to}`} data={points} individual={individual} />
+            )}
+            {points.filter((point) => point.avgResponseTime !== null).length > 1 && (
+              <section className={styles.chart} aria-label="Response time history">
+                <header><h2>Response time</h2><span>{descriptor} · UTC</span></header>
+                <UptimeResponseChart data={points} height={222} individual={individual} />
+              </section>
+            )}
+            <section>
+              <header className={styles.recentHeader}>
+                <h2>Recent checks</h2>
+                <div>
+                  {canManage && <Link href={`/settings/monitoring?siteId=${siteId}`}>Manage alerts <DashboardIcon name="arrow" /></Link>}
+                  <button className="pulse-icon-button" type="button" aria-label="Refresh checks" title="Refresh checks"
+                    disabled={loading} onClick={report.retry}>
+                    <DashboardIcon name="refresh" className={loading ? 'pulse-is-spinning' : ''} />
+                  </button>
                 </div>
-                <UptimeResponseChart data={data.timeseries} />
-              </div>
-            </div>
-          )}
-
-          <div className="pulse-section">
-            <div className="pulse-section-header" style={{ marginBottom: '1rem' }}>
-              <Title level="h3" size="sm">Recent Checks</Title>
-            </div>
-            <ReportTable
-              columns={checksColumns}
-              data={data?.recentChecks ?? []}
-            />
+              </header>
+              <ReportTable columns={checksColumns} data={data?.recentChecks ?? []} label="Recent uptime checks" />
+            </section>
           </div>
-        </ReportContent>
-      </div>
-    </PageTransition>
+        ) : (
+          <section className="pulse-overview-state">
+            <DashboardIcon name="uptime" width={30} height={30} />
+            <h2>No checks in this period</h2>
+            <p>Try a wider date range. If you just added the site, the first check may take a few minutes.</p>
+            <button type="button" className="pulse-action-button" disabled={loading} onClick={report.retry}><DashboardIcon name="refresh" />{loading ? 'Refreshing…' : 'Refresh results'}</button>
+          </section>
+        )}
+      </ReportContent>
+    </div>
   );
 }

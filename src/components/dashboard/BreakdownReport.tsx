@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Tabs } from '@velocityuikit/velocityui';
-import { DateRangePicker } from './DateRangePicker';
+import { SiteReportHeader } from './SiteReportHeader';
 import { ReportTable } from './ReportTable';
 import { BarChart } from './BarChart';
 import { useSiteReport } from './useSiteReport';
@@ -17,7 +17,8 @@ export function BreakdownReport({ title, report, description, tabs }: {
   tabs: ReportTab[];
 }) {
   const [active, setActive] = useState(tabs[0].key);
-  const { from, to, setRange, siteId, loading, data, error, retry } = useSiteReport<Record<string, Breakdown[]>>(report);
+  const result = useSiteReport<Record<string, Breakdown[]>>(report);
+  const { siteId, loading, data, error, retry } = result;
   const items = tabs.map(({ key, label, dimension }) => {
     const rows = (data?.[key] ?? []).map((item) => ({
       name: String(item[dimension] || 'Unknown'),
@@ -53,10 +54,7 @@ export function BreakdownReport({ title, report, description, tabs }: {
   });
   return (
     <div className="pulse-page">
-      <header className="pulse-page-header">
-        <div className="pulse-page-title-group"><h1>{title}</h1><p className="pulse-page-subtitle">{description}</p></div>
-        <DateRangePicker from={from} to={to} onChange={setRange} />
-      </header>
+      <SiteReportHeader title={title} description={description} range={result} />
       {error ? (
         <div className="pulse-report-notice" role="alert">{error}<button type="button" onClick={retry}>Try again</button></div>
       ) : (

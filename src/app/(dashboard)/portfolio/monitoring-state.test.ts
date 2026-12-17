@@ -21,4 +21,11 @@ describe('portfolio monitoring state', () => {
       expect(projectMonitoringState([{ monitors: [monitor] }, { monitors: [] }]).label).toBe('Needs attention');
     }
   });
+
+  it('does not report a stale success as healthy or hide a failure', () => {
+    const late = { ...passing, overdue: true };
+    expect(projectMonitoringState([{ monitors: [late] }]).label).toBe('Checks overdue');
+    expect(projectMonitoringState([{ monitors: [late, { ...passing, checks: [{ isUp: false }] }] }]).tone).toBe('alert');
+    expect(projectMonitoringState([{ monitors: [passing, { ...paused, overdue: true }] }]).tone).toBe('healthy');
+  });
 });

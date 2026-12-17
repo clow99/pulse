@@ -1,4 +1,5 @@
 import type { AgentScope } from './agent-auth';
+import { getReportBundle } from './report-bundle';
 import {
   getAcquisitionReport,
   getAiSourcesReport,
@@ -8,7 +9,6 @@ import {
   getOverviewReport,
   getPagesReport,
   getPerformanceReport,
-  getReportData,
   getRevenueReport,
   getUptimeReport,
   getUptimeSummary,
@@ -103,11 +103,5 @@ export async function runGeneratedReports(
   range: ReportRange,
   options: { page?: number; limit?: number; search?: string; eventName?: string } = {}
 ) {
-  const entries = await Promise.all(
-    reports.map(async (report) => [
-      report,
-      await getReportData(report, siteId, range, options),
-    ] as const)
-  );
-  return Object.fromEntries(entries);
+  return getReportBundle(reports, siteId, range, options);
 }

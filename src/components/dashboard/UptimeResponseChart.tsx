@@ -20,6 +20,7 @@ interface UptimeResponseChartProps {
   height?: number;
   ariaLabel?: string;
   staticRender?: boolean;
+  individual?: boolean;
 }
 
 export function UptimeResponseChart({
@@ -27,13 +28,14 @@ export function UptimeResponseChart({
   height = 280,
   ariaLabel = 'Average uptime response time over time',
   staticRender = false,
+  individual = false,
 }: UptimeResponseChartProps) {
   const reducedMotion = useReducedMotion();
   const gradientId = useId();
   const chart = (
-      <div style={{ height }} role="img" aria-label={ariaLabel}>
+      <div style={{ height }} role="img" aria-label={individual ? 'Recent response times in milliseconds' : ariaLabel}>
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+          <AreaChart data={data} margin={{ top: 10, right: 24, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={chartColors.pageviews} stopOpacity={0.33} />
@@ -55,7 +57,7 @@ export function UptimeResponseChart({
             />
             <Tooltip
               {...chartTooltip}
-              formatter={(value) => [value == null ? '—' : `${Number(value)}ms`, 'Avg Response']}
+              formatter={(value) => [value == null ? '—' : `${Number(value)} ms`, individual ? 'Response' : 'Avg. response']}
               labelFormatter={(label) => label}
             />
             <Area
@@ -63,7 +65,7 @@ export function UptimeResponseChart({
               dataKey="avgResponseTime"
               stroke={chartColors.pageviews}
               fill={`url(#${gradientId})`}
-              isAnimationActive={!staticRender && !reducedMotion}
+              isAnimationActive={false}
               strokeWidth={2.5}
             />
           </AreaChart>

@@ -78,7 +78,7 @@ export default async function OpenGraphImage() {
             Privacy-first web analytics
           </div>
           <div style={{ marginTop: 20, fontSize: 64, fontWeight: 700, letterSpacing: '-3px', lineHeight: 1 }}>
-            Your website,
+            Your sites,
           </div>
           <div style={{ color: '#ff8a52', fontSize: 72, fontStyle: 'italic', letterSpacing: '-3px', lineHeight: 1 }}>
             in focus.

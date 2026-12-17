@@ -1,90 +1,49 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import type { UptimeTimeseriesPoint } from '@/types';
+import styles from './UptimeTimeline.module.css';
 
-interface UptimeTimelineProps {
-  data: UptimeTimeseriesPoint[];
-}
-
-export function UptimeTimeline({ data }: UptimeTimelineProps) {
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const barRef = useRef<HTMLDivElement>(null);
-
-  if (data.length === 0) {
-    return (
-      <div className="pulse-uptime-timeline-container">
-        <div className="pulse-section-header" style={{ marginBottom: '1rem' }}>
-          <span className="pulse-section-title">Uptime History</span>
-        </div>
-        <div className="pulse-uptime-timeline-empty">
-          No uptime data available
-        </div>
-      </div>
-    );
-  }
-
-  const overallUptime = data.length > 0
-    ? (data.reduce((sum, p) => sum + p.uptimePercentage, 0) / data.length).toFixed(2)
-    : '0';
+export function UptimeTimeline({ data, individual = false }: { data: UptimeTimeseriesPoint[]; individual?: boolean }) {
+  const [index, setIndex] = useState<number | null>(null);
+  if (!data.length) return null;
+  const selected = Math.min(index ?? data.length - 1, data.length - 1);
+  const point = data[selected];
+  const time = /^\d{4}-/.test(point.date) ? ' UTC' : '';
+  const result = individual ? (point.uptimePercentage === 100 ? 'Passed' : 'Failed') : `${point.uptimePercentage}% uptime`;
+  const label = `${point.date}${time} · ${result}${point.avgResponseTime !== null ? ` · ${point.avgResponseTime} ms` : ''}`;
 
   return (
-    <div className="pulse-uptime-timeline-container">
-      <div className="pulse-section-header" style={{ marginBottom: '1rem' }}>
-        <span className="pulse-section-title">Uptime History</span>
-        <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--pulse-text-primary)' }}>
-          {overallUptime}% uptime
+    <section className={styles.panel} aria-label="Availability history">
+      <header>
+        <h2>{individual ? 'Recent availability' : 'Availability history'}</h2>
+        <span>{label}</span>
+      </header>
+      <div className={styles.track}>
+        {data.map((item, i) => (
+          <span key={i} data-selected={i === selected} data-state={item.uptimePercentage === 100 ? 'up' : item.uptimePercentage === 0 ? 'down' : 'partial'} />
+        ))}
+        {data.length > 1 && <input type="range" min={0} max={data.length - 1} value={selected}
+          aria-label="Inspect availability history" aria-valuetext={label}
+          onChange={(event) => setIndex(Number(event.target.value))}
+          onPointerMove={(event) => {
+            if (event.pointerType !== 'mouse') return;
+            const { left, width } = event.currentTarget.getBoundingClientRect();
+            setIndex(Math.max(0, Math.min(data.length - 1, Math.floor((event.clientX - left) / width * data.length))));
+          }}
+          onPointerLeave={(event) => { if (!event.currentTarget.matches(':focus-visible')) setIndex(null); }}
+          onBlur={() => setIndex(null)}
+        />}
+      </div>
+      <footer>
+        <span>{data[0].date}</span>
+        <span className={styles.legend}>
+          <span data-state="up">{individual ? 'Passed' : 'All passed'}</span>
+          {!individual && <span data-state="partial">Partial</span>}
+          <span data-state="down">{individual ? 'Failed' : 'All failed'}</span>
         </span>
-      </div>
-
-      <div className="pulse-uptime-bars" ref={barRef} role="img" aria-label="Uptime timeline">
-        {data.map((point, i) => {
-          const isUp = point.uptimePercentage >= 99;
-          const isDegraded = point.uptimePercentage >= 90 && point.uptimePercentage < 99;
-
-          let bgColor = 'var(--pulse-danger)';
-          if (isUp) bgColor = 'var(--pulse-success)';
-          else if (isDegraded) bgColor = 'var(--pulse-warning)';
-
-          return (
-            <div
-              key={point.date}
-              className="pulse-uptime-bar"
-              style={{ backgroundColor: bgColor }}
-              onMouseEnter={() => setHoveredIndex(i)}
-              onMouseLeave={() => setHoveredIndex(null)}
-            >
-              {hoveredIndex === i && (
-                <div className="pulse-uptime-bar-tooltip">
-                  <div style={{ fontWeight: 600, marginBottom: '0.125rem' }}>{point.date}</div>
-                  <div style={{ color: 'var(--pulse-text-secondary)' }}>
-                    {point.uptimePercentage}%{point.avgResponseTime !== null && ` · ${point.avgResponseTime}ms`}
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="pulse-uptime-bars-footer">
-        <span className="pulse-uptime-bars-date">{data[0].date}</span>
-        <div className="pulse-uptime-bars-legend">
-          <span className="pulse-uptime-bars-legend-item">
-            <span className="pulse-uptime-bars-legend-dot" style={{ backgroundColor: 'var(--pulse-success)' }} />
-            Operational
-          </span>
-          <span className="pulse-uptime-bars-legend-item">
-            <span className="pulse-uptime-bars-legend-dot" style={{ backgroundColor: 'var(--pulse-warning)' }} />
-            Degraded
-          </span>
-          <span className="pulse-uptime-bars-legend-item">
-            <span className="pulse-uptime-bars-legend-dot" style={{ backgroundColor: 'var(--pulse-danger)' }} />
-            Down
-          </span>
-        </div>
-        <span className="pulse-uptime-bars-date">{data[data.length - 1].date}</span>
-      </div>
-    </div>
+        <span>{data[data.length - 1].date}</span>
+      </footer>
+    </section>
   );
 }

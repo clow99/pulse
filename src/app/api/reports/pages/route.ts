@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { getPagesReport, parseDateRange } from '@/lib/reports';
+import { getPageDetail, getPagesReport, parseDateRange } from '@/lib/reports';
 import { verifySiteAccess } from '@/lib/site-access';
 import { reportFiltersSchema } from '@/lib/validation';
 import { z } from 'zod';
@@ -10,6 +10,9 @@ const reportQuerySchema = reportFiltersSchema
   .extend({
     from: z.string().min(1),
     to: z.string().min(1),
+    sort: z.enum(['views', 'visitors', 'pathname']).optional(),
+    direction: z.enum(['asc', 'desc']).optional(),
+    pathname: z.string().max(2000).optional(),
   });
 
 export async function GET(request: Request) {
@@ -27,7 +30,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Invalid params' }, { status: 400 });
     }
 
-    const { siteId, from, to, page, limit, search } = parsed.data;
+    const { siteId, from, to, page, limit, search, sort, direction } = parsed.data;
     const range = parseDateRange(from, to);
     if (!range) {
       return NextResponse.json({ error: 'Invalid date range' }, { status: 400 });
@@ -38,8 +41,11 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
+    if (parsed.data.pathname !== undefined) {
+      return NextResponse.json(await getPageDetail(siteId, range, parsed.data.pathname));
+    }
     return NextResponse.json(
-      await getPagesReport(siteId, range, { page, limit, search })
+      await getPagesReport(siteId, range, { page, limit, search, sort, direction })
     );
   } catch {
     return NextResponse.json(

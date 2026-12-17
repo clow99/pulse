@@ -1,0 +1,37 @@
+.domain { color: var(--pulse-text-secondary); font-size: .9rem; margin-top: 6px; overflow-wrap: anywhere; }
+.noTraffic {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: radial-gradient(ellipse at 90% 90%, #ff8a5212, transparent 58%), var(--pulse-bg-card);
+  border: 1px solid var(--pulse-border);
+  border-radius: 12px;
+  padding: clamp(22px, 3vw, 44px);
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+.noTraffic > div:first-child { max-width: 57ch; overflow-wrap: anywhere; }
+.noTraffic h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -.04em; margin: 0 0 10px; line-height: 1.2; font-weight: 620; }
+.noTraffic p { margin: 0 0 20px; font-size: .91rem; line-height: 1.6; color: var(--pulse-text-secondary); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.symbol {
+  flex-shrink: 0;
+  display: grid;
+  width: clamp(100px, 9vw, 150px);
+  aspect-ratio: 1;
+  place-items: center;
+  margin-inline: 8%;
+  background: #ff8a5208;
+  border: 1px solid var(--pulse-accent-border);
+  color: var(--pulse-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px #ff8a5204, 0 0 0 23px #ff8a5212, 0 0 0 52px #ff8a5203, 0 0 0 53px #ff8a5210, 0 0 0 92px #ff8a5203, 0 0 0 93px #ff8a520c;
+}
+.symbol svg { width: 65%; height: 65%; stroke-width: 1; }
+@media (max-width: 990px) {
+  .symbol { display: none; }
+}
+@media (max-width: 440px) {
+  .actions > a { width: 100%; justify-content: center; }
+}

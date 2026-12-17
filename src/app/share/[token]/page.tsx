@@ -2,7 +2,8 @@ import { notFound } from 'next/navigation';
 import { reportSelection } from '@/lib/report-catalog';
 import { prisma } from '@/lib/prisma';
 import { SharedReports } from '@/components/shared/SharedReports';
-import { defaultDateRange, getReportData } from '@/lib/reports';
+import { defaultDateRange } from '@/lib/reports';
+import { getReportBundle } from '@/lib/report-bundle';
 
 interface SharePageProps {
   params: Promise<{ token: string }>;
@@ -22,11 +23,7 @@ export default async function SharedReportPage({ params }: SharePageProps) {
   const range = defaultDateRange();
   const reports = reportSelection.safeParse(link.reports).data;
   if (!reports) notFound();
-  const data = Object.fromEntries(
-    await Promise.all(
-      reports.map(async (report) => [report, await getReportData(report, link.siteId, range)] as const)
-    )
-  );
+  const data = await getReportBundle(reports, link.siteId, range);
 
   return (
     <main className="pulse-public-page">

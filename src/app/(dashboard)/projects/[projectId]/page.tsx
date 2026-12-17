@@ -1,20 +1,18 @@
 import { notFound } from 'next/navigation';
-import { auth } from '@/lib/auth';
+import { getWorkspace } from '../../workspace';
 import { prisma } from '@/lib/prisma';
-import { verifyProjectAccess } from '@/lib/project-access';
+import { loadMonitorHistory, monitorSummarySelect, withHistory } from '@/lib/monitor-history';
 import { ProjectDetailView } from './ProjectDetailView';
 
 interface Props { params: Promise<{ projectId: string }> }
+export const metadata = { title: 'Project health' };
 
 export default async function ProjectPage({ params }: Props) {
-  const session = await auth();
+  const { orgId, canManage } = await getWorkspace();
   const { projectId } = await params;
-  if (!session?.user?.id) notFound();
-  const access = await verifyProjectAccess(session.user.id, projectId);
-  if (!access) notFound();
 
   const project = await prisma.project.findUnique({
-    where: { id: projectId },
+    where: { id: projectId, orgId },
     select: {
       name: true,
       description: true,
@@ -26,14 +24,11 @@ export default async function ProjectPage({ params }: Props) {
             orderBy: { createdAt: 'asc' },
             select: {
               id: true, name: true, kind: true,
-              sites: { select: { id: true, domain: true, active: true } },
-              monitors: {
-                select: {
-                  id: true, name: true, type: true, enabled: true,
-                  checks: { orderBy: { checkedAt: 'desc' }, take: 1, select: { checkedAt: true, isUp: true } },
-                  incidents: { where: { status: 'open' }, select: { id: true } },
-                },
+              sites: {
+                where: { orgId },
+                select: { id: true, domain: true, active: true, pageviews: { take: 1, orderBy: { timestamp: 'desc' }, select: { timestamp: true } } },
               },
+              monitors: { select: { ...monitorSummarySelect, name: true }, orderBy: { createdAt: 'asc' } },
             },
           },
         },
@@ -45,5 +40,15 @@ export default async function ProjectPage({ params }: Props) {
     },
   });
   if (!project) notFound();
-  return <ProjectDetailView project={project} canManage={access.membership.role === 'owner' || access.membership.role === 'admin'} />;
+  const history = await loadMonitorHistory(project.environments.flatMap((environment) =>
+    environment.services.flatMap((service) => service.monitors.map((monitor) => monitor.id))));
+  const now = new Date();
+  const environments = project.environments.map((environment) => ({
+    ...environment,
+    services: environment.services.map((service) => ({
+      ...service,
+      monitors: service.monitors.map((monitor) => withHistory(monitor, history, now)),
+    })),
+  }));
+  return <ProjectDetailView project={{ ...project, environments }} canManage={canManage} />;
 }

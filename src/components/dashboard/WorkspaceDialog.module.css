@@ -1,0 +1,42 @@
+.dialog {
+  color: var(--pulse-text-primary);
+  background: var(--pulse-bg-card);
+  border: 1px solid var(--pulse-border-strong);
+  margin: auto;
+  border-radius: 15px;
+  padding: clamp(16px, 4vw, 24px);
+  width: min(550px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 22px 90px #0008;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.dialog::backdrop { background: #050505aa; backdrop-filter: blur(5px); }
+:global(body):has(.dialog[open]) { overflow: hidden; }
+.dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin: 0 0 18px; }
+.dialog > header h2 { line-height: 1.25; letter-spacing: -.035em; font-size: 1.32rem; font-weight: 600; }
+.dialog > header button { display: grid; place-items: center; flex: none; width: 34px; height: 34px; background: transparent; border: none; border-radius: 7px; color: var(--pulse-text-secondary); cursor: pointer; }
+.dialog > header button:hover { color: var(--pulse-text-primary); background: var(--pulse-bg-raised); }
+.dialog :is(input,textarea,select,button,a,summary):focus-visible { outline: 2px solid var(--pulse-accent); outline-offset: 2px; }
+.dialog button:disabled { cursor: wait; opacity: .6; }
+.dialog input:not([type=checkbox]), .dialog textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 10px 12px;
+  background: var(--pulse-bg-secondary);
+  border: 1px solid var(--pulse-border-strong);
+  border-radius: 8px;
+  color: var(--pulse-text-primary);
+  font: inherit;
+  font-size: .92rem;
+}
+.dialog textarea { resize: vertical; }
+.dialog :is(input,textarea)::placeholder { color: var(--pulse-text-muted); }
+@media (max-width: 600px) {
+  .dialog input:not([type=checkbox]), .dialog textarea { font-size: 1rem; }
+}

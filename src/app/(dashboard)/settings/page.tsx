@@ -2,11 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { useDashboard } from '@/components/dashboard/DashboardShell';
 import Link from 'next/link';
 import { Title, Button, Dialog, Alert } from '@velocityuikit/velocityui';
 import { PageTransition } from '@/components/motion';
-import type { SessionUser } from '@/types';
 import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
 
 interface OrgData {
@@ -20,8 +19,7 @@ interface OrgData {
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { data: session } = useSession();
-  const user = session?.user as SessionUser | undefined;
+  const { orgId, selectedSite, canManage, isOwner } = useDashboard();
 
   const [org, setOrg] = useState<OrgData | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -37,17 +35,6 @@ export default function SettingsPage() {
     setError(null);
     async function loadOrg() {
       try {
-        let orgId = user?.activeOrgId;
-        if (!orgId) {
-          const organizationsResponse = await fetch('/api/orgs', {
-            signal: controller.signal,
-          });
-          if (!organizationsResponse.ok)
-            throw new Error('Could not load organizations');
-          const organizations =
-            (await organizationsResponse.json()) as OrgData[];
-          orgId = organizations[0]?.id;
-        }
         if (!orgId) throw new Error('No organization found');
         const res = await fetch(`/api/orgs/${orgId}`, {
           signal: controller.signal,
@@ -66,7 +53,7 @@ export default function SettingsPage() {
 
     void loadOrg();
     return () => controller.abort();
-  }, [user?.activeOrgId, retry]);
+  }, [orgId, retry]);
 
   async function saveBriefSettings(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -212,7 +199,7 @@ export default function SettingsPage() {
           {destinations.map((destination) => (
             <Link
               key={destination.path}
-              href={`/settings/${destination.path}`}
+              href={`/settings/${destination.path}${selectedSite && ['monitoring', 'reports'].includes(destination.path) ? `?siteId=${selectedSite.id}` : ''}`}
               className="pulse-settings-destination"
             >
               <span className="pulse-settings-icon">
@@ -243,7 +230,7 @@ export default function SettingsPage() {
             </div>
             <form onSubmit={saveBriefSettings}>
               <fieldset
-                disabled={!org || savingBrief}
+                disabled={!org || savingBrief || !canManage}
                 className="pulse-brief-fields"
               >
                 <label className="pulse-brief-toggle">
@@ -297,7 +284,7 @@ export default function SettingsPage() {
                   Use a 24-hour clock, from 0 to 23. Brief generation requires
                   your scheduled job to run.
                 </p>
-                <div className="pulse-settings-save">
+                {canManage && <div className="pulse-settings-save">
                   <Button type="submit" variant="primary" loading={savingBrief}>
                     Save preferences
                   </Button>
@@ -315,7 +302,7 @@ export default function SettingsPage() {
                       ''
                     )}
                   </span>
-                </div>
+                </div>}
               </fieldset>
             </form>
           </section>
@@ -348,7 +335,7 @@ export default function SettingsPage() {
           </section>
         </div>
 
-        <section
+        {isOwner && <section
           className="pulse-settings-danger"
           aria-labelledby="danger-heading"
         >
@@ -370,7 +357,7 @@ export default function SettingsPage() {
           >
             Delete organization
           </button>
-        </section>
+        </section>}
 
         <Dialog
           open={deleteDialogOpen}

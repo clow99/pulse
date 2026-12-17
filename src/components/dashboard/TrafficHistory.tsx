@@ -7,6 +7,7 @@ import { AreaChart } from './AreaChart';
 export function TrafficHistory({ data }: { data: TimeseriesPoint[] }) {
   const [view, setView] = useState<'chart' | 'table'>('chart');
   const [hidden, setHidden] = useState<'pageviews' | 'visitors' | null>(null);
+  if (!data.length) return <h2 id="traffic-title" className="pulse-empty-state">No traffic history for this period</h2>;
   const hourly = data[0].date.includes(':');
 
   return (

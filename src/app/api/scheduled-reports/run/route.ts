@@ -1,7 +1,8 @@
 import nodemailer from 'nodemailer';
 import { NextResponse } from 'next/server';
 import type { ScheduledReport } from '@prisma/client';
-import { defaultDateRange, getReportData } from '@/lib/reports';
+import { defaultDateRange } from '@/lib/reports';
+import { getReportBundle } from '@/lib/report-bundle';
 import { reportSelection } from '@/lib/report-catalog';
 import { prisma } from '@/lib/prisma';
 import { safeFetch } from '@/lib/safe-fetch';
@@ -66,11 +67,7 @@ export async function POST(request: Request) {
 async function buildScheduledPayload(report: ScheduledReport & { site: { name: string; domain: string } }) {
   const range = defaultDateRange();
   const reports = reportSelection.parse(report.reports);
-  const data = Object.fromEntries(
-    await Promise.all(
-      reports.map(async (kind) => [kind, await getReportData(kind, report.siteId, range)] as const)
-    )
-  );
+  const data = await getReportBundle(reports, report.siteId, range);
   return {
     name: report.name,
     site: { name: report.site.name, domain: report.site.domain },

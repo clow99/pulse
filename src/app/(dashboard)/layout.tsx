@@ -1,44 +1,18 @@
-import { redirect } from 'next/navigation';
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { DashboardShell } from '@/components/dashboard/DashboardShell';
-import type { SessionUser } from '@/types';
 import { Providers } from '../providers';
+import { getWorkspace } from './workspace';
 
-export default async function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const session = await auth();
-  if (!session?.user) {
-    redirect('/login');
-  }
-
-  const user = session.user as SessionUser;
-  const memberships = await prisma.orgMembership.findMany({
-    where: { userId: user.id },
-    include: {
-      org: {
-        include: { sites: { where: { active: true } } },
-      },
-    },
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const { orgId, org, role } = await getWorkspace();
+  const sites = await prisma.site.findMany({
+    where: { orgId, active: true },
+    select: { id: true, name: true, domain: true, collectWebVitals: true },
+    orderBy: [{ createdAt: 'asc' }, { domain: 'asc' }],
   });
-
-  if (memberships.length === 0) {
-    redirect('/onboarding');
-  }
-
-  const activeOrgId = user.activeOrgId ?? memberships[0].orgId;
-  const membership = memberships.find((m) => m.orgId === activeOrgId) ?? memberships[0];
-  const org = membership.org;
-  const sites = org.sites;
   return (
     <Providers>
-      <DashboardShell
-        orgName={org.name}
-        sites={sites.map((s) => ({ id: s.id, name: s.name, domain: s.domain }))}
-      >
+      <DashboardShell key={orgId} orgId={orgId} orgName={org.name} sites={sites} role={role}>
         {children}
       </DashboardShell>
     </Providers>

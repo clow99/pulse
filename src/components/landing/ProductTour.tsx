@@ -1,22 +1,29 @@
 'use client';
 
 import { useId, useRef, useState } from 'react';
-import { DEMO_SNAPSHOT, DEMO_VIEWS, type DemoView } from '@/lib/demo-data';
+import { DEMO_SNAPSHOT, DEMO_VIEWS } from '@/lib/demo-data';
 import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
+import { SiteMark } from '@/components/dashboard/SiteMark';
 import styles from './landing.module.css';
 
+const tourViews = [...DEMO_VIEWS, 'portfolio'] as const;
 const views = {
   overview: 'Overview',
   acquisition: 'Acquisition',
   uptime: 'Uptime',
+  portfolio: 'Portfolio',
 };
 
 const format = (value: number) => value.toLocaleString('en-US');
 
 export function ProductTour() {
   const id = useId();
-  const [view, setView] = useState<DemoView>('overview');
+  const [view, setView] = useState<(typeof tourViews)[number]>('overview');
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
+  function activate(index: number) {
+    setView(tourViews[index]);
+    tabs.current[index]?.focus();
+  }
 
   return (
     <section
@@ -27,12 +34,13 @@ export function ProductTour() {
     >
       <div className={styles.previewChrome}>
         <span>
-          <DashboardIcon name="globe" width={15} height={15} /> {DEMO_SNAPSHOT.site.domain}
+          <DashboardIcon name={view === 'portfolio' ? 'portfolio' : 'globe'} width={15} height={15} />
+          {view === 'portfolio' ? 'All sites' : DEMO_SNAPSHOT.site.domain}
         </span>
         <span className={styles.sampleLabel}>Sample data</span>
       </div>
       <div className={styles.tourTabs} role="tablist" aria-label="Explore Pulse reports">
-        {DEMO_VIEWS.map((key, index) => (
+        {tourViews.map((key, index) => (
           <button
             key={key}
             ref={(element) => {
@@ -47,22 +55,21 @@ export function ProductTour() {
             onClick={() => setView(key)}
             onKeyDown={(event) => {
               let next: number;
-              if (event.key === 'ArrowRight') next = (index + 1) % DEMO_VIEWS.length;
+              if (event.key === 'ArrowRight') next = (index + 1) % tourViews.length;
               else if (event.key === 'ArrowLeft')
-                next = (index - 1 + DEMO_VIEWS.length) % DEMO_VIEWS.length;
+                next = (index - 1 + tourViews.length) % tourViews.length;
               else if (event.key === 'Home') next = 0;
-              else if (event.key === 'End') next = DEMO_VIEWS.length - 1;
+              else if (event.key === 'End') next = tourViews.length - 1;
               else return;
               event.preventDefault();
-              setView(DEMO_VIEWS[next]);
-              tabs.current[next]?.focus();
+              activate(next);
             }}
           >
             {views[key]}
           </button>
         ))}
       </div>
-      {DEMO_VIEWS.map((key) => (
+      {tourViews.map((key) => (
         <div
           key={key}
           id={`${id}-${key}-panel`}
@@ -75,9 +82,43 @@ export function ProductTour() {
           {key === 'overview' && <TrafficPreview />}
           {key === 'acquisition' && <AcquisitionPreview />}
           {key === 'uptime' && <UptimePreview />}
+          {key === 'portfolio' && <PortfolioPreview onViewUptime={() => activate(tourViews.indexOf('uptime'))} />}
         </div>
       ))}
     </section>
+  );
+}
+
+// The public tour uses only fictional sites, including its portfolio.
+const sampleProjects = [
+  { ...DEMO_SNAPSHOT.site, uptime: DEMO_SNAPSHOT.uptime.uptimePercentage, response: DEMO_SNAPSHOT.uptime.averageResponseTime },
+  { name: 'Documentation', domain: 'docs.example', uptime: 100, response: 96 },
+  { name: 'Store', domain: 'store.example', uptime: 100, response: 212 },
+];
+
+function PortfolioPreview({ onViewUptime }: { onViewUptime: () => void }) {
+  return (
+    <>
+      <ReportHeader title="Project health" />
+      <div className={styles.featuredMetric}>
+        <strong>{sampleProjects.length} sites</strong>
+        <span className={styles.change}><DashboardIcon name="check" /> All healthy</span>
+      </div>
+      <ul className={styles.sampleProjects}>
+        {sampleProjects.map(({ name, domain, uptime, response }) => (
+          <li key={domain}>
+            <SiteMark name={name} domain={domain} />
+            <div><strong>{name}</strong><span>{domain}</span></div>
+            <div><strong>{uptime}% uptime</strong><span>{response} ms avg.</span></div>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className={styles.incidentLink} onClick={onViewUptime}>
+        <DashboardIcon name="uptime" />
+        <span>Review the July 8 interruption on {DEMO_SNAPSHOT.site.domain}</span>
+        <DashboardIcon name="arrow" />
+      </button>
+    </>
   );
 }
 

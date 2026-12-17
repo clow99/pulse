@@ -4,9 +4,10 @@ import { useSiteReport } from '@/components/dashboard/useSiteReport';
 import { ReportContent } from '@/components/dashboard/ReportContent';
 import { useState } from 'react';
 import { formatAmount, type CurrencyTotal } from '@/lib/revenue';
-import { Card, Title } from '@velocityuikit/velocityui';
+import { Card } from '@velocityuikit/velocityui';
+import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
 import { PageTransition } from '@/components/motion';
-import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
+import { SiteReportHeader } from '@/components/dashboard/SiteReportHeader';
 import { ReportTable } from '@/components/dashboard/ReportTable';
 
 interface RevenueRow {
@@ -27,24 +28,28 @@ const breakdownLabels: Record<string, string> = {
   sourceGroups: 'Source groups',
   campaigns: 'Campaigns',
   referrers: 'Referrers',
-  landingPages: 'Landing Pages',
+  landingPages: 'Landing pages',
   devices: 'Devices',
   countries: 'Countries',
 };
 
 export default function RevenuePage() {
   const report = useSiteReport<RevenueData>('revenue');
-  const { from, to, setRange, data } = report;
+  const { data } = report;
   const [activeBreakdown, setActiveBreakdown] = useState('sources');
 
   return (
     <PageTransition>
       <div className="pulse-page">
-        <div className="pulse-page-header">
-          <Title level="h1" size="lg">Revenue</Title>
-          <DateRangePicker from={from} to={to} onChange={setRange} />
-        </div>
+        <SiteReportHeader title="Revenue" description="Orders and revenue" range={report} />
         <ReportContent report={report}>
+          {!data?.summary.byCurrency.length ? (
+            <section className="pulse-overview-state">
+              <DashboardIcon name="revenue" width={30} height={30} />
+              <h2>No revenue in this period</h2>
+              <p>Try another date range or check that your purchase events include a positive value and a currency.</p>
+            </section>
+          ) : <>
           {data?.summary.byCurrency.map((row) => (
             <div key={row.currency} className="pulse-revenue-summary">
               {[
@@ -74,6 +79,7 @@ export default function RevenuePage() {
               ))}
             </div>
             <ReportTable
+              label={`Revenue by ${breakdownLabels[activeBreakdown].toLowerCase()}`}
               columns={[
                 { key: 'name', header: breakdownLabels[activeBreakdown] || 'Name' },
                 { key: 'revenue', header: 'Revenue', render: (value, row) => formatAmount(String(row.currency), Number(value)) },
@@ -83,6 +89,7 @@ export default function RevenuePage() {
               data={data?.breakdowns[activeBreakdown] ?? []}
             />
           </div>
+          </>}
         </ReportContent>
       </div>
     </PageTransition>

@@ -1,6 +1,7 @@
 import { RevenueTotals, formatAmount } from './revenue';
 import { subDays } from 'date-fns';
 import { prisma } from './prisma';
+import { reportTimestamp } from './report-timestamp';
 import { verifySiteAccess } from './site-access';
 
 export async function getAnalyticsContext(siteId: string, userId: string) {
@@ -31,8 +32,8 @@ export async function getAnalyticsContext(siteId: string, userId: string) {
       SELECT COUNT(DISTINCT COALESCE("visitId", CONCAT(browser, '|', os, '|', device, '|', country, '|', language))) as count
       FROM "Pageview"
       WHERE "siteId" = ${siteId}
-        AND "timestamp" >= ${fromDate}
-        AND "timestamp" <= ${toDate}
+        AND "timestamp" >= ${reportTimestamp(fromDate)}
+        AND "timestamp" <= ${reportTimestamp(toDate)}
     `,
     prisma.pageview.groupBy({
       by: ['pathname'],

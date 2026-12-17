@@ -1,0 +1,8 @@
+.properties { color: var(--pulse-text-secondary); font-size: .87rem; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.properties p { margin-bottom: 16px; }
+.properties details { border-top: 1px solid var(--pulse-border); }
+.properties summary { cursor: pointer; color: var(--pulse-text-body); font-weight: 530; padding: 12px 0; }
+.properties summary:hover { color: var(--pulse-accent-light); }
+.properties ul { margin: 0 0 14px; padding: 8px 14px; border-radius: 7px; background: var(--pulse-bg-secondary); }
+.properties li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.properties strong { font-weight: 540; color: var(--pulse-text-primary); }

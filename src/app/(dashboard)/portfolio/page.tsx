@@ -1,18 +1,16 @@
-import { redirect } from 'next/navigation';
-import { requireAuth } from '@/lib/auth-guard';
+import { getWorkspace } from '../workspace';
+import { loadMonitorHistory, monitorSummarySelect, withHistory } from '@/lib/monitor-history';
 import { prisma } from '@/lib/prisma';
-import type { SessionUser } from '@/types';
+import { summarizeProject } from './portfolio-data';
 import { PortfolioView } from './PortfolioView';
 
+export const metadata = { title: 'Portfolio' };
+
 export default async function PortfolioPage() {
-  const session = await requireAuth();
-  const user = session.user as SessionUser;
-  const memberships = await prisma.orgMembership.findMany({
-    where: { userId: user.id },
-    select: { orgId: true, role: true, org: { select: { name: true, dailyBriefEnabled: true } } },
-  });
-  const membership = memberships.find((item) => item.orgId === user.activeOrgId) ?? memberships[0];
-  if (!membership) redirect('/onboarding');
+  const membership = await getWorkspace();
+
+  const now = new Date();
+  const since = new Date(now.getTime() - 86_400_000);
   const [projects, brief] = await Promise.all([
     prisma.project.findMany({
       where: { orgId: membership.orgId, active: true },
@@ -22,30 +20,45 @@ export default async function PortfolioPage() {
           select: {
             services: {
               select: {
-                sites: { select: { id: true } },
-                monitors: {
+                sites: {
+                  where: { orgId: membership.orgId },
+                  orderBy: { domain: 'asc' },
                   select: {
-                    enabled: true,
-                    checks: { orderBy: { checkedAt: 'desc' }, take: 1, select: { isUp: true } },
-                    incidents: { where: { status: 'open' }, select: { id: true } },
+                    id: true, name: true, domain: true, active: true,
+                    _count: { select: { pageviews: { where: { timestamp: { gte: since, lte: now } } } } },
                   },
                 },
+                monitors: { select: monitorSummarySelect },
               },
             },
           },
         },
-        deployments: { orderBy: { deployedAt: 'desc' }, take: 1, select: { version: true, commitSha: true, source: true } },
+        deployments: { orderBy: { deployedAt: 'desc' }, take: 1, select: { version: true, commitSha: true, source: true, status: true } },
       },
-      orderBy: { createdAt: 'asc' },
     }),
-    prisma.dailyBrief.findFirst({ where: { orgId: membership.orgId }, orderBy: { localDate: 'desc' }, select: { localDate: true, summary: true } }),
+    prisma.dailyBrief.findFirst({
+      where: { orgId: membership.orgId }, orderBy: { localDate: 'desc' },
+      select: { localDate: true, summary: true, evidence: true },
+    }),
   ]);
-
+  const monitorIds = projects.flatMap((project) => project.environments.flatMap((environment) =>
+    environment.services.flatMap((service) => service.monitors.filter((m) => m.enabled).map((m) => m.id))));
+  const history = await loadMonitorHistory(monitorIds);
+  const rows = projects.map((project) => summarizeProject({
+    ...project,
+    environments: project.environments.map((environment) => ({
+      services: environment.services.map((service) => ({
+        ...service,
+        monitors: service.monitors.map((monitor) => withHistory(monitor, history, now)),
+      })),
+    })),
+  }));
   return (
     <PortfolioView
-      projects={projects}
+      rows={rows}
+      asOf={now.getTime()}
       orgName={membership.org.name}
-      canManage={membership.role === 'owner' || membership.role === 'admin'}
+      canManage={membership.canManage}
       briefEnabled={membership.org.dailyBriefEnabled}
       brief={brief}
     />

@@ -1,182 +1,79 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { Title, Accordion, Badge } from '@velocityuikit/velocityui';
-import { PageTransition } from '@/components/motion';
-import { useReportDateRange } from '@/components/dashboard/useReportDateRange';
-import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
+import Link from 'next/link';
+import { useState } from 'react';
+import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
+import { useDashboard } from '@/components/dashboard/DashboardShell';
+import { ReportContent } from '@/components/dashboard/ReportContent';
 import { ReportTable } from '@/components/dashboard/ReportTable';
-import { startOfDay, endOfDay, parseISO } from 'date-fns';
+import { SiteReportHeader } from '@/components/dashboard/SiteReportHeader';
+import { useSiteReport } from '@/components/dashboard/useSiteReport';
+import { WorkspaceDialog } from '@/components/dashboard/WorkspaceDialog';
+import styles from './events.module.css';
 
-interface EventsRow {
+interface EventRow {
   name: string;
   count: number;
   uniqueTriggers: number;
 }
 
-interface PropertyValue {
-  value: string;
-  count: number;
+interface EventDetails extends EventRow {
+  propertyBreakdown: { key: string; values: { value: string; count: number }[] }[];
 }
 
-interface PropertyBreakdown {
-  key: string;
-  values: PropertyValue[];
-}
+const columns = [
+  { key: 'name', header: 'Event' },
+  { key: 'count', header: 'Count' },
+  { key: 'uniqueTriggers', header: 'Visits' },
+];
 
-interface EventDetails {
-  name: string;
-  count: number;
-  uniqueTriggers: number;
-  propertyBreakdown: PropertyBreakdown[];
+function EventProperties({ name, close }: { name: string; close: () => void }) {
+  const report = useSiteReport<EventDetails>('events', { name });
+  const { data } = report;
+  return (
+    <WorkspaceDialog title={name} onClose={close}>
+      <ReportContent report={report}>
+        {data && <div className={styles.properties}>
+          <p>{data.count.toLocaleString()} {data.count === 1 ? 'event' : 'events'} · {data.uniqueTriggers.toLocaleString()} {data.uniqueTriggers === 1 ? 'visit' : 'visits'}</p>
+          {data.propertyBreakdown.length ? data.propertyBreakdown.map((property) => (
+            <details key={property.key}>
+              <summary>{property.key}</summary>
+              <ul>
+                {property.values.map(({ value, count }) => (
+                  <li key={value}><span>{value || '(empty)'}</span><strong>{count.toLocaleString()}</strong></li>
+                ))}
+              </ul>
+            </details>
+          )) : <p>No properties were recorded for this event.</p>}
+        </div>}
+      </ReportContent>
+    </WorkspaceDialog>
+  );
 }
 
 export default function EventsPage() {
-  const searchParams = useSearchParams();
-  const siteId = searchParams.get('siteId') || '';
-
-  const { from, to, setRange } = useReportDateRange();
-  const [data, setData] = useState<EventsRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedEvent, setSelectedEvent] = useState<EventDetails | null>(null);
-  const [detailsLoading, setDetailsLoading] = useState(false);
-
-  const fetchData = useCallback(async () => {
-    if (!siteId) return;
-    setLoading(true);
-    try {
-      const fromISO = startOfDay(parseISO(from)).toISOString();
-      const toISO = endOfDay(parseISO(to)).toISOString();
-      const params = new URLSearchParams({ siteId, from: fromISO, to: toISO });
-      const res = await fetch(`/api/reports/events?${params}`);
-      if (res.ok) {
-        const json = await res.json();
-        setData(json);
-      }
-    } catch {
-      // silently fail
-    } finally {
-      setLoading(false);
-    }
-  }, [siteId, from, to]);
-
-  const fetchEventDetails = useCallback(
-    async (eventName: string) => {
-      if (!siteId) return;
-      setDetailsLoading(true);
-      setSelectedEvent(null);
-      try {
-        const fromISO = startOfDay(parseISO(from)).toISOString();
-        const toISO = endOfDay(parseISO(to)).toISOString();
-        const params = new URLSearchParams({
-          siteId,
-          from: fromISO,
-          to: toISO,
-          name: eventName,
-        });
-        const res = await fetch(`/api/reports/events?${params}`);
-        if (res.ok) {
-          const json = await res.json();
-          setSelectedEvent(json);
-        }
-      } catch {
-        // silently fail
-      } finally {
-        setDetailsLoading(false);
-      }
-    },
-    [siteId, from, to]
-  );
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  const handleDateChange = (newFrom: string, newTo: string) => {
-    setRange(newFrom, newTo);
-    setSelectedEvent(null);
-  };
-
-  const handleRowClick = (row: object) => {
-    const name = (row as Record<string, unknown>).name as string;
-    if (name) fetchEventDetails(name);
-  };
-
-  const columns = [
-    { key: 'name', header: 'Event Name' },
-    { key: 'count', header: 'Count' },
-    { key: 'uniqueTriggers', header: 'Unique Triggers' },
-  ];
-
-  const accordionItems =
-    selectedEvent?.propertyBreakdown.map((pb) => ({
-      value: pb.key,
-      title: pb.key,
-      content: (
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '0.5rem',
-            padding: '0.5rem 0',
-          }}
-        >
-          {pb.values.map((v) => (
-            <Badge key={v.value} variant="info" size="sm">
-              {v.value}: {v.count}
-            </Badge>
-          ))}
-        </div>
-      ),
-    })) ?? [];
-
+  const report = useSiteReport<EventRow[]>('events');
+  const { siteId, data, from, to } = report;
+  const { canManage } = useDashboard();
+  const scope = `${siteId}:${from}:${to}`;
+  const [details, setDetails] = useState<{ scope: string; name: string }>();
   return (
-    <PageTransition>
-      <div className="pulse-page">
-        <div className="pulse-page-header">
-          <Title level="h1" size="lg">
-            Events
-          </Title>
-          <DateRangePicker from={from} to={to} onChange={handleDateChange} />
-        </div>
-
-        <div className="pulse-section">
-          <ReportTable
-            columns={columns}
-            data={data}
-            loading={loading}
-            onRowClick={handleRowClick}
-          />
-        </div>
-
-        {(selectedEvent || detailsLoading) && (
-          <div className="pulse-section">
-            {detailsLoading ? (
-              <div
-                style={{
-                  padding: '2rem',
-                  textAlign: 'center',
-                  color: 'var(--pulse-text-secondary)',
-                }}
-              >
-                Loading event details...
-              </div>
-            ) : selectedEvent && accordionItems.length > 0 ? (
-              <Accordion items={accordionItems} multiple defaultValue={[]} />
-            ) : selectedEvent && accordionItems.length === 0 ? (
-              <div
-                style={{
-                  padding: '1rem',
-                  color: 'var(--pulse-text-secondary)',
-                }}
-              >
-                No property breakdown for this event.
-              </div>
-            ) : null}
-          </div>
+    <div className="pulse-page">
+      <SiteReportHeader title="Events" description="Tracked actions" range={report} />
+      <ReportContent report={report}>
+        {data?.length ? (
+          <ReportTable columns={columns} data={data} label="Tracked events by name"
+            onRowClick={(row: EventRow) => setDetails({ scope, name: row.name })} />
+        ) : (
+          <section className="pulse-overview-state">
+            <DashboardIcon name="events" width={30} height={30} />
+            <h2>No events in this period</h2>
+            <p>Choose a longer date range or check that your site sends custom events when visitors take actions such as signing up.</p>
+            {canManage && <Link className="pulse-action-button" href={`/settings/sites?setup=${siteId}`}>Check tracker setup <DashboardIcon name="arrow" /></Link>}
+          </section>
         )}
-      </div>
-    </PageTransition>
+        {details?.scope === scope && <EventProperties name={details.name} close={() => setDetails(undefined)} />}
+      </ReportContent>
+    </div>
   );
 }

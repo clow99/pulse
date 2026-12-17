@@ -10,8 +10,8 @@ interface UptimeSummaryCardProps {
 }
 
 const STATUS_CONFIG = {
-  up: { color: 'var(--pulse-success)', label: 'Operational' },
-  down: { color: 'var(--pulse-danger)', label: 'Down' },
+  up: { color: 'var(--pulse-success)', label: 'Last check passed' },
+  down: { color: 'var(--pulse-danger)', label: 'Last check failed' },
   unknown: { color: 'var(--pulse-text-secondary)', label: 'No data' },
 } as const;
 
@@ -41,8 +41,8 @@ export function UptimeSummaryCard({ data, href }: UptimeSummaryCardProps) {
             <span style={{ width: `${data.uptimePercentage}%` }} />
           </span>
           {data.avgResponseTime != null && <span>{data.avgResponseTime} ms avg. response</span>}
-          <span>{data.totalChecks.toLocaleString()} checks</span>
-          {data.lastCheck && <span>Last check · {formatTimeAgo(data.lastCheck.checkedAt)}</span>}
+          <span>{data.totalChecks.toLocaleString()} {data.totalChecks === 1 ? 'check' : 'checks'}</span>
+          {data.lastCheck && <time dateTime={data.lastCheck.checkedAt} title={data.lastCheck.checkedAt}>{formatTimeAgo(data.lastCheck.checkedAt)}</time>}
         </>
       ) : (
         <span>View uptime monitoring</span>

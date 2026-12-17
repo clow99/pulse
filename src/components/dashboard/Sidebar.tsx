@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { PulseLogo } from '@/components/brand/PulseLogo';
+import { SiteSwitcher } from '@/components/shared/SiteSwitcher';
 import Link from 'next/link';
 import { usePathname, useSearchParams, useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
@@ -15,10 +16,12 @@ interface Site {
 interface SidebarProps {
   orgName: string;
   sites: Site[];
+  selectedSiteId?: string;
+  workspaceWide: boolean;
 }
 
 const sections = [
-  { label: 'Workspace', items: [['portfolio', 'Portfolio']] },
+  { label: 'Workspace', items: [['portfolio', 'Portfolio'], ['settings/sites', 'Sites']] },
   {
     label: 'Analytics',
     items: [
@@ -41,7 +44,7 @@ const sections = [
   },
 ];
 
-export function Sidebar({ orgName, sites }: SidebarProps) {
+export function Sidebar({ orgName, sites, selectedSiteId, workspaceWide }: SidebarProps) {
   const pathname = usePathname();
   const params = useSearchParams();
   const router = useRouter();
@@ -49,15 +52,14 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
   const drawer = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const requestedSite = params.get('siteId');
-  const siteId =
-    sites.find((site) => site.id === requestedSite)?.id || sites[0]?.id || '';
+  const siteId = selectedSiteId ?? sites[0]?.id;
 
   useEffect(() => {
-    if (!siteId || requestedSite === siteId) return;
+    if (workspaceWide || !siteId || requestedSite === siteId) return;
     const next = new URLSearchParams(params.toString());
     next.set('siteId', siteId);
     router.replace(`${pathname}?${next}`, { scroll: false });
-  }, [siteId, requestedSite, params, pathname, router]);
+  }, [siteId, requestedSite, params, pathname, router, workspaceWide]);
 
   useEffect(() => {
     if (!open) return;
@@ -122,7 +124,8 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
 
   function reportHref(path: string) {
     const next = new URLSearchParams();
-    if (path !== 'portfolio' && siteId) next.set('siteId', siteId);
+    if (path === 'portfolio' || path === 'settings/sites') return `/${path}`;
+    if (siteId && (path !== 'settings' || selectedSiteId)) next.set('siteId', siteId);
     for (const key of ['from', 'to']) {
       const value = params.get(key);
       if (value) next.set(key, value);
@@ -150,27 +153,8 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
         <span className="pulse-workspace-label" title={orgName}>
           <span>{orgName}</span>
         </span>
-        <div className="pulse-site-context">
-          <DashboardIcon name="globe" />
-          <select
-            aria-label="Website"
-            value={siteId}
-            disabled={!sites.length}
-            onChange={(event) => {
-              const next = new URLSearchParams(params.toString());
-              next.set('siteId', event.target.value);
-              router.push(`${pathname}?${next}`, { scroll: false });
-            }}
-          >
-            {!sites.length && <option value="">No websites yet</option>}
-            {sites.map((site) => (
-              <option key={site.id} value={site.id}>
-                {site.domain || site.name}
-              </option>
-            ))}
-          </select>
-          <DashboardIcon name="chevronDown" width={14} height={14} />
-        </div>
+        <SiteSwitcher sites={sites} currentSiteId={selectedSiteId ?? ''}
+          destination={workspaceWide && !['/settings/reports', '/settings/monitoring'].includes(pathname) ? '/overview' : pathname} />
         <Link href={reportHref('settings/sites')} className="pulse-manage-sites" aria-label="Manage sites" title="Manage sites">
           <DashboardIcon name="settings" width={16} height={16} />
         </Link>
@@ -222,7 +206,7 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
                   }
                   onClick={() => setOpen(false)}
                 >
-                  <DashboardIcon name={path} />
+                  <DashboardIcon name={path === 'settings/sites' ? 'globe' : path} />
                   <span>{label}</span>
                 </Link>
               ))}
@@ -231,16 +215,8 @@ export function Sidebar({ orgName, sites }: SidebarProps) {
         </nav>
         <div className="pulse-sidebar-footer">
           <Link
-            href={reportHref('settings/sites')}
-            className="pulse-mobile-manage"
-            onClick={() => setOpen(false)}
-          >
-            <DashboardIcon name="globe" />
-            Manage sites
-          </Link>
-          <Link
             href={reportHref('settings')}
-            aria-current={pathname.startsWith('/settings') ? 'page' : undefined}
+            aria-current={pathname.startsWith('/settings') && pathname !== '/settings/sites' ? 'page' : undefined}
             onClick={() => setOpen(false)}
           >
             <DashboardIcon name="settings" />

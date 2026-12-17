@@ -1,263 +1,137 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { Title, Input, Button } from '@velocityuikit/velocityui';
-import { PageTransition } from '@/components/motion';
+import { useState } from 'react';
 import { useReportDateRange } from '@/components/dashboard/useReportDateRange';
-import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
-import { ReportTable } from '@/components/dashboard/ReportTable';
+import { SiteReportHeader } from '@/components/dashboard/SiteReportHeader';
 import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
-import { startOfDay, endOfDay, parseISO } from 'date-fns';
+import { ReportTable, type ReportTableColumn } from '@/components/dashboard/ReportTable';
+import { useSiteReport } from '@/components/dashboard/useSiteReport';
+import { useDashboard } from '@/components/dashboard/DashboardShell';
+import { PageDetails } from './PageDetails';
+import styles from './pages.module.css';
 
-interface PagesRow {
-  pathname: string;
+interface PagesResponse {
+  data: { pathname: string; views: number; visitors: number }[];
+  total: number;
+  page: number;
+  limit: number;
   views: number;
   visitors: number;
 }
 
-interface PagesResponse {
-  data: PagesRow[];
-  total: number;
-  page: number;
-  limit: number;
+function PageTraffic() {
+  const [input, setInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pathname, setPathname] = useState<string>();
+  const [sort, setSort] = useState('views');
+  const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
+  const { siteId, data: current, previousData, loading, error, retry } = useSiteReport<PagesResponse>('pages', {
+    page: String(page), limit: '20', sort, direction, ...(search ? { search } : {}),
+  });
+  const { canManage } = useDashboard();
+  const data = current ?? previousData;
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
+  function clearSearch() {
+    setInput('');
+    setSearch('');
+    setPage(1);
+  }
+  const columns: ReportTableColumn[] = [
+    {
+      key: 'pathname', header: 'Path', sortable: true,
+      render: (value) => (
+        <button type="button" className={styles.pathButton} aria-haspopup="dialog"
+          aria-label={`View traffic for ${String(value) || '/'}`} onClick={() => setPathname(String(value))}>
+          <code className={styles.path}>{String(value) || '/'}</code>
+          <DashboardIcon name="analytics" width={14} height={14} />
+        </button>
+      ),
+    },
+    { key: 'views', header: 'Views', sortable: true },
+    { key: 'visitors', header: 'Visitors', sortable: true },
+    {
+      key: 'share', header: 'Share',
+      render: (_, row) => {
+        const share = data?.views ? 100 * Number(row.views) / data.views : 0;
+        const percent = share > 0 && share < .1 ? '<0.1%' : `${share.toFixed(1)}%`;
+        return (
+          <span className={styles.share} title={`${percent} of matching pageviews`}>
+            <span aria-hidden="true"><i style={{ width: `${share}%` }} /></span>
+            {percent}
+          </span>
+        );
+      },
+    },
+  ];
+  return (
+    <>
+      <form className={styles.toolbar} role="search" onSubmit={(event) => {
+        event.preventDefault();
+        setSearch(input.trim());
+        setPage(1);
+      }}>
+        <label>
+          <DashboardIcon name="search" />
+          <input type="search" value={input} aria-label="Page path" placeholder="Filter by page path" maxLength={200}
+            onChange={(event) => { setInput(event.target.value); if (!event.target.value) clearSearch(); }} />
+        </label>
+        <button className="pulse-action-button" type="submit">Search</button>
+        {search && <button className={styles.clear} type="button" onClick={clearSearch}>Clear filter</button>}
+        <span role="status" className={styles.total} aria-busy={loading}>
+          {data && <>
+            <span><b>{data.total.toLocaleString()}</b> {data.total === 1 ? 'path' : 'paths'}</span>
+            <span><b>{data.views.toLocaleString()}</b> {data.views === 1 ? 'view' : 'views'}</span>
+            <span><b>{data.visitors.toLocaleString()}</b> {data.visitors === 1 ? 'visitor' : 'visitors'}</span>
+          </>}
+        </span>
+      </form>
+      {error ? (
+        <div className="pulse-report-notice" role="alert">
+          <span>{error}</span><button type="button" onClick={retry}>Try again</button>
+        </div>
+      ) : (
+        <ReportTable
+          columns={columns}
+          data={data?.data ?? []}
+          onSort={(key, next) => { setSort(key); setDirection(next); setPage(1); }}
+          sortKey={sort}
+          sortDir={direction}
+          page={page}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          loading={loading}
+          label="Page traffic results"
+          emptyTitle={search ? 'No paths match your search' : 'No pageviews in this period'}
+          emptyDescription={search ? 'Try another path or clear your filter.' : 'Try a longer date range. If this site is new, check that the tracker is sending pageviews.'}
+          emptyAction={search
+            ? <button className="pulse-action-button" type="button" onClick={clearSearch}>Show all paths</button>
+            : canManage && <Link className="pulse-action-button" href={`/settings/sites?setup=${siteId}`}>Check tracker setup <DashboardIcon name="arrow" /></Link>}
+        />
+      )}
+      {!!data?.total && <p className={styles.note}>
+        Share is the percentage of {search ? 'matching ' : ''}pageviews in this period. Visitor estimates count each visit once across all matching paths.
+      </p>}
+      {pathname !== undefined && <PageDetails pathname={pathname} close={() => setPathname(undefined)} />}
+    </>
+  );
 }
 
 export default function PagesPage() {
-  const searchParams = useSearchParams();
-  const siteId = searchParams.get('siteId') || '';
-
-  const { from, to, setRange } = useReportDateRange();
-  const [searchInput, setSearchInput] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
-  const [pagination, setPagination] = useState({ scope: '', page: 1 });
-  const [sortKey, setSortKey] = useState<string>('views');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
-  const scope = `${siteId}:${from}:${to}:${appliedSearch}`;
-  const page = pagination.scope === scope ? pagination.page : 1;
-  const key = `${scope}:${page}`;
-  const [result, setResult] = useState<{
-    key: string;
-    data: PagesResponse;
-  } | null>(null);
-  const [failure, setFailure] = useState<{
-    key: string;
-    message: string;
-  } | null>(null);
-  const [pendingKey, setPendingKey] = useState<string | null>(null);
-  const [retry, setRetry] = useState(0);
-  const data = result?.key === key ? result.data : null;
-  const error = failure?.key === key ? failure.message : '';
-  const loading = !!siteId && (pendingKey === key || (!data && !error));
-
-  useEffect(() => {
-    if (!siteId) return;
-    const controller = new AbortController();
-    setPendingKey(key);
-    setFailure(null);
-    async function fetchData() {
-      try {
-        const fromISO = startOfDay(parseISO(from)).toISOString();
-        const toISO = endOfDay(parseISO(to)).toISOString();
-        const params = new URLSearchParams({
-          siteId,
-          from: fromISO,
-          to: toISO,
-          page: String(page),
-          limit: '20',
-        });
-        if (appliedSearch.trim()) params.set('search', appliedSearch.trim());
-        const res = await fetch(`/api/reports/pages?${params}`, {
-          signal: controller.signal,
-        });
-        if (!res.ok)
-          throw new Error(
-            res.status === 401
-              ? 'Your session has expired. Sign in again to view reports.'
-              : 'We couldn’t load your pages. Please try again.',
-          );
-        const json = (await res.json()) as PagesResponse;
-        if (!controller.signal.aborted) setResult({ key, data: json });
-      } catch (cause) {
-        if (!controller.signal.aborted)
-          setFailure({
-            key,
-            message:
-              cause instanceof Error
-                ? cause.message
-                : 'We couldn’t load your pages. Please try again.',
-          });
-      } finally {
-        if (!controller.signal.aborted) setPendingKey(null);
-      }
-    }
-    fetchData();
-    return () => controller.abort();
-  }, [siteId, from, to, page, appliedSearch, key, retry]);
-
-  const handleDateChange = (newFrom: string, newTo: string) => {
-    setRange(newFrom, newTo);
-  };
-
-  const handleSearch = () => {
-    setAppliedSearch(searchInput);
-  };
-
-  const handleSort = (key: string, dir: 'asc' | 'desc') => {
-    setSortKey(key);
-    setSortDir(dir);
-  };
-
-  const sortedData = data?.data
-    ? [...data.data].sort((a, b) => {
-        const aVal =
-          sortKey === 'pathname'
-            ? a.pathname
-            : sortKey === 'views'
-              ? a.views
-              : a.visitors;
-        const bVal =
-          sortKey === 'pathname'
-            ? b.pathname
-            : sortKey === 'views'
-              ? b.views
-              : b.visitors;
-        if (typeof aVal === 'string' && typeof bVal === 'string') {
-          return sortDir === 'asc'
-            ? aVal.localeCompare(bVal)
-            : bVal.localeCompare(aVal);
-        }
-        const diff = (aVal as number) - (bVal as number);
-        return sortDir === 'asc' ? diff : -diff;
-      })
-    : [];
-
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
-
-  const columns = [
-    { key: 'pathname', header: 'Path', sortable: true },
-    { key: 'views', header: 'Views', sortable: true },
-    { key: 'visitors', header: 'Est. Visitors', sortable: true },
-  ];
-
+  const { selectedSite: site } = useDashboard();
+  const range = useReportDateRange();
   return (
-    <PageTransition>
-      <div className="pulse-page">
-        <div className="pulse-page-header">
-          <div className="pulse-page-title-group">
-            <Title level="h1" size="lg">
-              Pages
-            </Title>
-            <p className="pulse-page-subtitle">
-              See which pages bring visitors in and keep them exploring.
-            </p>
-          </div>
-          <DateRangePicker from={from} to={to} onChange={handleDateChange} />
-        </div>
-        <form
-          className="pulse-toolbar pulse-page-search"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            handleSearch();
-          }}
-        >
-          <label className="pulse-search-field">
-            <span>Page path</span>
-            <Input
-              type="text"
-              placeholder="Filter by pathname"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              size="sm"
-            />
-          </label>
-          <Button
-            variant="secondary"
-            size="sm"
-            type="submit"
-            disabled={!siteId}
-          >
-            <DashboardIcon name="search" width={16} height={16} />
-            Search
-          </Button>
-          {(searchInput || appliedSearch) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              onClick={() => {
-                setSearchInput('');
-                setAppliedSearch('');
-              }}
-            >
-              Clear search
-            </Button>
-          )}
-          <span className="pulse-results-count" role="status">
-            {data
-              ? `${data.total.toLocaleString()} ${data.total === 1 ? 'page' : 'pages'} found`
-              : loading
-                ? 'Loading pages…'
-                : ''}
-          </span>
-        </form>
-
-        <div className="pulse-section">
-          {!siteId ? (
-            <section className="pulse-overview-state">
-              <DashboardIcon name="pages" width={32} height={32} />
-              <h2>Connect a website to explore its pages</h2>
-              <p>
-                Add a website and install the tracker to start collecting page
-                visits.
-              </p>
-              <Link
-                className="pulse-action-button primary"
-                href="/settings/sites"
-              >
-                Add a website
-              </Link>
-            </section>
-          ) : error ? (
-            <div className="pulse-report-notice" role="alert">
-              <span>{error}</span>
-              <button
-                type="button"
-                onClick={() => setRetry((value) => value + 1)}
-              >
-                Try again
-              </button>
-            </div>
-          ) : (
-            <ReportTable
-              columns={columns}
-              data={sortedData}
-              onSort={handleSort}
-              sortKey={sortKey}
-              sortDir={sortDir}
-              page={page}
-              totalPages={totalPages}
-              onPageChange={(nextPage) =>
-                setPagination({ scope, page: nextPage })
-              }
-              loading={loading}
-              label="Page traffic results"
-              emptyTitle={
-                appliedSearch
-                  ? 'No pages match your search'
-                  : 'No page visits yet'
-              }
-              emptyDescription={
-                appliedSearch
-                  ? 'Try a different path or clear your search to see all pages.'
-                  : 'Try a wider reporting period or check that your tracker is installed.'
-              }
-            />
-          )}
-        </div>
-      </div>
-    </PageTransition>
+    <div className={`pulse-page ${styles.page}`}>
+      <SiteReportHeader title="Pages" description="Page traffic" range={range} />
+      {!site ? (
+        <section className="pulse-overview-state">
+          <DashboardIcon name="pages" width={32} height={32} />
+          <h2>Connect a website to explore its pages</h2>
+          <p>Add a website and install the tracker to start collecting page visits.</p>
+          <Link className="pulse-action-button primary" href="/settings/sites">Manage sites</Link>
+        </section>
+      ) : <PageTraffic key={`${site.id}:${range.from}:${range.to}`} />}
+    </div>
   );
 }

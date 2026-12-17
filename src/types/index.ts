@@ -72,7 +72,7 @@ export interface SiteWithStats {
   id: string;
   name: string;
   domain: string;
-  token: string;
+  token?: string;
   active: boolean;
   collectWebVitals: boolean;
   createdAt: string;
