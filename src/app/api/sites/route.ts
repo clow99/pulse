@@ -8,6 +8,7 @@ import { generateSiteToken } from '@/lib/tokens';
 import type { SessionUser } from '@/types';
 import { defaultSiteCheck, siteMonitors, siteServiceSelect } from '@/lib/site-monitors';
 import { generateSlug } from '@/lib/slugify';
+import { pageCountPaths } from '@/lib/page-counts';
 
 export async function GET(request: Request) {
   try {
@@ -45,7 +46,9 @@ export async function GET(request: Request) {
     });
     const totals = new Map(counts.map((row) => [row.siteId, row._count.id]));
     const sitesWithStats = sites.map((site) => ({
-      id: site.id, name: site.name, domain: site.domain, token: managed.has(site.orgId) ? site.token : undefined,
+      id: site.id, name: site.name, domain: site.domain,
+      token: managed.has(site.orgId) && !pageCountPaths(site.orgId, site.domain) ? site.token : undefined,
+      countedPaths: pageCountPaths(site.orgId, site.domain)?.length,
       active: site.active, collectWebVitals: site.collectWebVitals, monitors: siteMonitors(site),
       createdAt: site.createdAt.toISOString(), pageviewCount: totals.get(site.id) ?? 0,
     }));

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { SharedReports } from '@/components/shared/SharedReports';
 import { defaultDateRange } from '@/lib/reports';
 import { getReportBundle } from '@/lib/report-bundle';
+import { countReportBundle, pageCountPaths } from '@/lib/page-counts';
 
 interface SharePageProps {
   params: Promise<{ token: string }>;
@@ -23,7 +24,8 @@ export default async function SharedReportPage({ params }: SharePageProps) {
   const range = defaultDateRange();
   const reports = reportSelection.safeParse(link.reports).data;
   if (!reports) notFound();
-  const data = await getReportBundle(reports, link.siteId, range);
+  const bundle = await getReportBundle(reports, link.siteId, range);
+  const data = pageCountPaths(link.orgId, link.site.domain) ? countReportBundle(bundle) : bundle;
 
   return (
     <main className="pulse-public-page">

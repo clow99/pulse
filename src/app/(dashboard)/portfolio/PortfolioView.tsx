@@ -17,7 +17,7 @@ interface PortfolioProps {
 }
 
 const briefEvidence = z.object({
-  projects: z.array(z.object({ visitors: z.number(), pageviews: z.number(), events: z.number() })),
+  projects: z.array(z.object({ visitors: z.number(), pageviews: z.number(), events: z.number(), pageCountSites: z.number().optional() })),
 });
 
 function DailyBrief({ brief, briefEnabled, canManage }: Pick<PortfolioProps, 'brief' | 'briefEnabled' | 'canManage'>) {
@@ -43,7 +43,7 @@ function DailyBrief({ brief, briefEnabled, canManage }: Pick<PortfolioProps, 'br
         <strong><DashboardIcon name="insights" /> Daily brief</strong>
         <time dateTime={day}>{date}</time>
         {totals && <span className={styles.briefNumbers}>
-          <span><b>{totals.visitors.toLocaleString('en-US')}</b> {totals.visitors === 1 ? 'visitor' : 'visitors'}</span>
+          <span><b>{totals.visitors.toLocaleString('en-US')}</b> {data?.projects.some(p => p.pageCountSites) ? 'tracked ' : ''}{totals.visitors === 1 ? 'visitor' : 'visitors'}</span>
           <span><b>{totals.pageviews.toLocaleString('en-US')}</b> {totals.pageviews === 1 ? 'pageview' : 'pageviews'}</span>
           <span><b>{totals.events.toLocaleString('en-US')}</b> {totals.events === 1 ? 'event' : 'events'}</span>
         </span>}

@@ -1,4 +1,6 @@
 .domain { color: var(--pulse-text-secondary); font-size: .9rem; margin-top: 6px; overflow-wrap: anywhere; }
+.counter p { color: var(--pulse-text-secondary); line-height: 1.55; font-size: .88rem; margin: 0 0 14px; max-width: 64ch; }
+.counter svg { color: var(--pulse-accent); }
 .noTraffic {
   display: flex;
   justify-content: space-between;

@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { parseReportList } from '@/lib/report-catalog';
 import { exportPageBatches, parseDateRange, type ReportKind } from '@/lib/reports';
 import { getReportBundle } from '@/lib/report-bundle';
+import { pageCountPaths, countReportBundle } from '@/lib/page-counts';
 import { verifySiteAccess } from '@/lib/site-access';
 import { z } from 'zod';
 
@@ -45,7 +46,9 @@ export async function GET(request: Request) {
     }
     const { siteId, format, preview } = parsed.data;
     const includePages = !preview && reports.includes('pages');
-    const data = await getReportBundle(reports.filter((kind) => !includePages || kind !== 'pages'), siteId, range);
+    const countsOnly = !!pageCountPaths(access.site?.orgId, access.site?.domain);
+    const bundle = await getReportBundle(reports.filter((kind) => !includePages || kind !== 'pages'), siteId, range);
+    const data = countsOnly ? countReportBundle(bundle) : bundle;
     const meta = {
       siteId,
       range: { from: range.fromDate.toISOString(), to: range.toDate.toISOString() },
@@ -53,7 +56,7 @@ export async function GET(request: Request) {
     };
     if (format === 'json' && !includePages) return NextResponse.json({ ...meta, data });
     const batches = includePages ? exportPageBatches(siteId, range) : null;
-    const parts = encodeExport(format, meta, data, batches);
+    const parts = encodeExport(format, meta, data, batches, countsOnly);
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
       async pull(controller) {
@@ -82,6 +85,7 @@ async function* encodeExport(
   meta: { siteId: string; range: { from: string; to: string }; reports: ReportKind[] },
   data: Record<string, unknown>,
   pages: ReturnType<typeof exportPageBatches> | null,
+  countsOnly: boolean,
 ) {
   if (format === 'csv') yield csvLines([['report', 'section', 'metric', 'value']]);
   else yield `${JSON.stringify(meta).slice(0, -1)},"data":{`;
@@ -100,7 +104,8 @@ async function* encodeExport(
 
     if (format === 'json') yield '{"data":[';
     let total = 0;
-    for await (const batch of pages) {
+    for await (const raw of pages) {
+      const batch = countsOnly ? raw.map(({ pathname, views }) => ({ pathname, views })) : raw;
       if (format === 'csv') {
         const rows: string[][] = [];
         batch.forEach((item, i) => flattenCsv('pages', `data[${total + i}]`, item, rows));
@@ -110,7 +115,7 @@ async function* encodeExport(
       }
       total += batch.length;
     }
-    const info = { total, page: 1, limit: total };
+    const info = { total, page: 1, limit: total, ...(countsOnly ? { collection: 'page_counts' } : {}) };
     if (format === 'csv') {
       const rows: string[][] = [];
       flattenCsv('pages', '', info, rows);

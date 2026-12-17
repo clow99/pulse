@@ -60,6 +60,14 @@ function Amounts({ summary }: { summary: Row }) {
 function Section({ kind, value }: { kind: ReportKind; value: unknown }) {
   const data = record(value);
   const summary = record(data.summary);
+  if (data.collection === 'page_counts') {
+    if (data.available === false) return <p className="pulse-page-subtitle">This site collects only public page counts.</p>;
+    const list = kind === 'overview' ? rows(data.topPages).slice(0, 5) : rows(data.data);
+    return <>
+      {kind === 'overview' && <Metrics values={[[ 'Pageviews', count(record(data.stats).pageviews) ]]} />}
+      <Ranking headings={['Top pages', 'Views']} bars items={list.map(row => [String(row.pathname), Number(row.views)])} />
+    </>;
+  }
   switch (kind) {
     case 'overview': {
       const stats = record(data.stats);

@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { buildTrackingSnippet, domainMatches } from '@/lib/tracking';
 import { verifySiteAccess } from '@/lib/site-access';
+import { pageCountPaths } from '@/lib/page-counts';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -22,6 +23,7 @@ export async function GET(_request: Request, context: RouteContext) {
     }
 
     const { site } = access;
+    const paths = pageCountPaths(site.orgId, site.domain);
     const [lastPageview, lastEvent, lastWebVital] = await Promise.all([
       prisma.pageview.findFirst({
         where: { siteId: site.id },
@@ -66,7 +68,8 @@ export async function GET(_request: Request, context: RouteContext) {
         collectWebVitals: site.collectWebVitals,
       },
       tokenStatus: site.active ? 'active' : 'inactive',
-      snippet: buildTrackingSnippet(site.token, site.collectWebVitals),
+      paths,
+      snippet: paths ? null : buildTrackingSnippet(site.token, site.collectWebVitals),
       hasData: samples.length > 0,
       recentData,
       lastSeen: latest
@@ -79,7 +82,11 @@ export async function GET(_request: Request, context: RouteContext) {
           }
         : null,
       domainMatch: observedHostname ? domainMatches(site.domain, observedHostname) : null,
-      troubleshooting: [
+      troubleshooting: paths ? [
+        'Load a listed page directly in a browser. A client-side route change may not request a new document.',
+        'Allow a minute for the next import. Cached responses served before the origin may not reach the counter.',
+        'Do Not Track, Global Privacy Control, common bots, prefetches and uptime checks are excluded.',
+      ] : [
         'Confirm the snippet is loaded before the closing head tag.',
         'Confirm the data-token value matches this site.',
         'If Do Not Track is enabled in the browser, Pulse intentionally does not collect data.',

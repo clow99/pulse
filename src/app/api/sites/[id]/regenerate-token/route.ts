@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { generateSiteToken } from '@/lib/tokens';
+import { pageCountPaths } from '@/lib/page-counts';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -18,7 +19,7 @@ export async function POST(_request: Request, context: RouteContext) {
 
     const site = await prisma.site.findUnique({
       where: { id },
-      select: { orgId: true },
+      select: { orgId: true, domain: true },
     });
 
     if (!site) {
@@ -37,6 +38,9 @@ export async function POST(_request: Request, context: RouteContext) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
+    if (pageCountPaths(site.orgId, site.domain)) {
+      return NextResponse.json({ error: 'Server-side page counts do not use a browser token.' }, { status: 409 });
+    }
     const newToken = generateSiteToken();
 
     const updated = await prisma.site.update({

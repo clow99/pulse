@@ -7,7 +7,8 @@ import type { DirectorySite } from './SiteDirectory';
 import styles from './sites.module.css';
 
 interface SetupCheck {
-  snippet: string;
+  snippet: string | null;
+  paths?: string[];
   hasData: boolean;
   recentData: boolean;
   domainMatch: boolean | null;
@@ -48,7 +49,7 @@ export function SiteSetup({ site, onClose }: { site: DirectorySite; onClose: () 
     setRevision((n) => n + 1);
   }
   async function copy() {
-    if (!setup) return;
+    if (!setup?.snippet) return;
     try {
       await navigator.clipboard.writeText(setup.snippet);
       setError('');
@@ -77,13 +78,13 @@ export function SiteSetup({ site, onClose }: { site: DirectorySite; onClose: () 
   }
   const checks = setup ? [
     { label: 'Analytics enabled', ok: setup.tokenStatus === 'active' },
-    { label: 'Tracking data received', ok: setup.hasData },
+    { label: site.countedPaths ? 'Page counts received' : 'Tracking data received', ok: setup.hasData },
     { label: 'Data in the last 24 hours', ok: setup.recentData },
     { label: setup.domainMatch === null ? 'Waiting for a hostname' : 'Hostname matches', ok: setup.domainMatch },
   ] : [];
 
   return (
-    <WorkspaceDialog title={confirming ? 'Replace tracking token?' : `Set up ${site.name}`} busy={rotating} onClose={onClose}>
+    <WorkspaceDialog title={confirming ? 'Replace tracking token?' : site.countedPaths ? `Page counts · ${site.name}` : `Set up ${site.name}`} busy={rotating} onClose={onClose}>
       <div className={styles.form}>
         {confirming ? <>
           <p>The current tracker on <strong>{site.domain}</strong> will stop working immediately. Install the new snippet to resume collection.</p>
@@ -92,17 +93,21 @@ export function SiteSetup({ site, onClose }: { site: DirectorySite; onClose: () 
             <button type="button" className={styles.danger} disabled={rotating} onClick={rotate}>Replace token</button>
           </div>
         </> : <>
-          <p>Place this script in the head of <strong>{site.domain}</strong> on the pages you want to measure.</p>
+          {site.countedPaths ? <p><strong>{site.domain}</strong> counts public page loads on the server. Pulse receives the site, path and minute. It uses no browser script, cookies or visitor identifiers.</p>
+            : <p>Place this script in the head of <strong>{site.domain}</strong> on the pages you want to measure.</p>}
           {notice && <p role="status">{notice}</p>}
           {error && <p role="alert">{error}</p>}
           {setup ? <>
-            <div className={styles.snippet}>
+            {setup.paths ? <details className={styles.tips}>
+              <summary>{setup.paths.length} public {setup.paths.length === 1 ? 'path' : 'paths'} covered</summary>
+              <ul>{setup.paths.map(path => <li key={path}><code>{path}</code></li>)}</ul>
+            </details> : <div className={styles.snippet}>
               <div>
                 <strong>Tracker snippet</strong>
                 <button className="pulse-action-button" onClick={copy} type="button"><DashboardIcon name={copied ? 'check' : 'copy'} />{copied ? 'Copied' : 'Copy'}</button>
               </div>
               <code>{setup.snippet}</code>
-            </div>
+            </div>}
             <ul className={styles.checklist}>
               {checks.map((check) => <li key={check.label} data-ok={check.ok ?? 'unknown'}>
                 <DashboardIcon name={check.ok ? 'check' : check.ok === null ? 'clock' : 'close'} />
@@ -117,7 +122,7 @@ export function SiteSetup({ site, onClose }: { site: DirectorySite; onClose: () 
             </details>
           </> : !error && <p role="status">Checking tracker…</p>}
           <div className={styles.actions}>
-            {setup && <button type="button" className={styles.remove} onClick={() => setConfirming(true)}>Replace token</button>}
+            {setup?.snippet && <button type="button" className={styles.remove} onClick={() => setConfirming(true)}>Replace token</button>}
             <button type="button" className="pulse-action-button" disabled={!setup && !error} onClick={refresh}><DashboardIcon name="refresh" />Recheck</button>
             <button type="button" className="pulse-action-button primary" onClick={onClose}>Done</button>
           </div>

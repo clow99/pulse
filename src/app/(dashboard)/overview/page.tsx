@@ -12,6 +12,7 @@ import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
 import { UptimeSummaryCard } from '@/components/dashboard/UptimeSummaryCard';
 import { useReportDateRange } from '@/components/dashboard/useReportDateRange';
 import { reportDateRange } from '@/lib/report-date-range';
+import { countMetrics } from './page-count-metrics';
 import styles from './overview.module.css';
 import type {
   StatsOverview,
@@ -54,6 +55,7 @@ interface ReportState {
 export default function OverviewPage() {
   const { selectedSite: site, canManage } = useDashboard();
   const siteId = site?.id || '';
+  const countedPaths = site?.countedPaths;
   const { from, to, setRange } = useReportDateRange();
   const key = `${siteId}:${from}:${to}`;
   const [result, setResult] = useState<ReportState | null>(null);
@@ -110,8 +112,8 @@ export default function OverviewPage() {
     async function load() {
       const responses = await Promise.allSettled([
         read<OverviewData>(`/api/reports/overview?${query}`),
-        read<EventSummary[]>(`/api/reports/events?${query}`),
-        read<{ summary: RevenueSummary }>(`/api/reports/revenue?${query}`),
+        countedPaths ? Promise.resolve([]) : read<EventSummary[]>(`/api/reports/events?${query}`),
+        countedPaths ? Promise.resolve({ summary: { byCurrency: [] } }) : read<{ summary: RevenueSummary }>(`/api/reports/revenue?${query}`),
         read<InsightItem[]>(`/api/insights?${new URLSearchParams({ siteId })}`),
         read<UptimeSummary>(
           `/api/reports/uptime/summary?${query}`,
@@ -153,7 +155,7 @@ export default function OverviewPage() {
     }
     void load();
     return () => controller.abort();
-  }, [siteId, from, to, key, refresh]);
+  }, [siteId, from, to, key, refresh, countedPaths]);
 
   async function exportReport() {
     setExporting(true);
@@ -178,7 +180,7 @@ export default function OverviewPage() {
 
   const data = report?.overview;
   const referrers = data?.topReferrers.slice(0, 5) ?? [];
-  const stats: StatItem[] = data
+  const stats: StatItem[] = data && countedPaths ? countMetrics(data.stats, data.timeseries, countedPaths) : data
     ? [
         {
           label: 'Visitors',
@@ -224,7 +226,7 @@ export default function OverviewPage() {
         <div className="pulse-overview-title">
           <div>
             <h1>Overview</h1>
-            {site && <p className={styles.domain}>{site.domain}</p>}
+            {site && <p className={styles.domain}>{site.domain}{countedPaths ? ' · Server-side page counts' : ''}</p>}
           </div>
           {siteId && (
             <span className="pulse-update-time" role="status">
@@ -359,7 +361,7 @@ export default function OverviewPage() {
                     <div>
                       <h2 id="traffic-title">No pageviews in this period</h2>
                       <p>
-                        Uptime checks run separately. To see visits, try a wider date range
+                        Uptime checks run separately. To see pageviews, try a wider date range
                         {canManage ? ' or check that this site is sending data to Pulse.' : ' or ask an admin to check the tracker.'}
                       </p>
                       <div className={styles.actions}>
@@ -374,7 +376,7 @@ export default function OverviewPage() {
                   className="pulse-chart-container pulse-traffic-card"
                   aria-labelledby="traffic-title"
                 >
-                  <TrafficHistory data={data.timeseries} />
+                  <TrafficHistory data={data.timeseries} countsOnly={!!countedPaths} />
                 </section>
                 <div className="pulse-overview-breakdowns">
                   <section className="pulse-chart-container">
@@ -397,7 +399,7 @@ export default function OverviewPage() {
                         <thead>
                           <tr>
                             <th scope="col">Page</th>
-                            <th scope="col">Visitors</th>
+                            <th scope="col">{countedPaths ? 'Share' : 'Visitors'}</th>
                             <th scope="col">Views</th>
                           </tr>
                         </thead>
@@ -409,7 +411,7 @@ export default function OverviewPage() {
                                   {page.pathname}
                                 </code>
                               </th>
-                              <td>{page.visitors.toLocaleString()}</td>
+                              <td>{countedPaths ? `${(page.views * 100 / data.stats.pageviews).toFixed(1)}%` : page.visitors.toLocaleString()}</td>
                               <td>{page.views.toLocaleString()}</td>
                             </tr>
                           ))}
@@ -422,7 +424,17 @@ export default function OverviewPage() {
                       )}
                     </div>
                   </section>
-                  <section className="pulse-chart-container">
+                  {countedPaths ? <section className={`pulse-chart-container ${styles.counter}`}>
+                    <div className="pulse-panel-heading">
+                      <h2>What counts as a view?</h2>
+                      <DashboardIcon name="globe" />
+                    </div>
+                    <p>A view is a public page request that reaches the site’s server. Reloads count again. In-app navigation and pages served from a cache may skip the server.</p>
+                    <p>Pulse records the site, path and minute. Unique visitors, sessions and referrals are unavailable.</p>
+                    {canManage && <Link className="pulse-action-button" href={`/settings/sites?setup=${siteId}`}>
+                      Check coverage <DashboardIcon name="arrow" />
+                    </Link>}
+                  </section> : <section className="pulse-chart-container">
                     <div className="pulse-panel-heading">
                       <div>
                         <h2>Top referrers</h2>
@@ -474,7 +486,7 @@ export default function OverviewPage() {
                         </p>
                       )}
                     </div>
-                  </section>
+                  </section>}
                 </div>
                 </>}
                 <aside className="pulse-overview-side">
@@ -482,7 +494,7 @@ export default function OverviewPage() {
                     data={report.uptime}
                     href={href('uptime')}
                   />
-                  {(data.stats.pageviews > 0 || !!report.events?.length || !!report.revenue?.byCurrency.length) && <section
+                  {!countedPaths && (data.stats.pageviews > 0 || !!report.events?.length || !!report.revenue?.byCurrency.length) && <section
                     className="pulse-overview-signals"
                     aria-labelledby="signals-title"
                   >

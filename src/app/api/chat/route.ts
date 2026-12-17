@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { AI_PROVIDERS, resolveAIProvider, streamChatCompletion } from '@/lib/ai-providers';
 import { defaultDateRange, getEventsReport, getOverviewReport } from '@/lib/reports';
 import { verifySiteAccess } from '@/lib/site-access';
+import { pageCountPaths } from '@/lib/page-counts';
 import { z } from 'zod';
 
 const chatSchema = z.object({
@@ -36,7 +37,7 @@ async function getAnalyticsContext(siteId: string, userId: string) {
   return {
     siteName: access.site.name,
     domain: access.site.domain,
-    visitors: overview.stats.visitors,
+    visitors: pageCountPaths(access.site.orgId, access.site.domain) ? null : overview.stats.visitors,
     pageviews: overview.stats.pageviews,
     topPages: overview.topPages
       .map((page) => `${page.pathname} (${page.views} views)`)
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
     const systemPrompt = `You are Pulse AI, an analytics assistant for the website "${context.siteName}" (${context.domain}).
 
 Here is the current analytics data for the last 30 days:
-- Visitors: ${context.visitors.toLocaleString()}
+- Visitors: ${context.visitors === null ? 'Unavailable. The server counts public page loads only. Do not infer visits, unique people, devices, sessions or acquisition sources.' : context.visitors.toLocaleString()}
 - Pageviews: ${context.pageviews.toLocaleString()}
 - Top pages: ${context.topPages || 'No data'}
 - Top referrers: ${context.topReferrers || 'No referrer data'}

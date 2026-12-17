@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { siteMonitors, siteServiceSelect } from '@/lib/site-monitors';
 import { createSiteSchema } from '@/lib/validation';
+import { pageCountPaths } from '@/lib/page-counts';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -20,7 +21,7 @@ export async function PUT(request: Request, context: RouteContext) {
 
     const site = await prisma.site.findUnique({
       where: { id },
-      select: { orgId: true },
+      select: { orgId: true, domain: true },
     });
 
     if (!site) {
@@ -68,12 +69,17 @@ export async function PUT(request: Request, context: RouteContext) {
       updateData.domain = parsedDomain.data;
     }
 
+    const counted = pageCountPaths(site.orgId, site.domain);
+    if ((counted && updateData.collectWebVitals) || (updateData.domain && updateData.domain !== site.domain
+      && (counted || pageCountPaths(site.orgId, updateData.domain)))) {
+      return NextResponse.json({ error: 'The server controls this domain and its page counter.' }, { status: 409 });
+    }
     const updated = await prisma.site.update({
       where: { id },
       data: updateData,
     });
 
-    return NextResponse.json(updated);
+    return NextResponse.json(counted ? { ...updated, token: undefined } : updated);
   } catch {
     return NextResponse.json(
       { error: 'Internal server error' },

@@ -63,10 +63,10 @@ export function ManageSite({ site, canDelete, onSaved, onClose }: {
             <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} disabled={busy} />
             <span>Accept analytics<small>Pausing hides this site from reports. Monitors keep running.</small></span>
           </label>
-          <label className={styles.toggle}>
+          {site.countedPaths ? <p>Pulse counts requests for {site.countedPaths} public {site.countedPaths === 1 ? 'path' : 'paths'}. Pausing stops imports. The server keeps writing anonymous counts until its logging rule is removed.</p> : <label className={styles.toggle}>
             <input type="checkbox" checked={vitals} onChange={(event) => setVitals(event.target.checked)} disabled={busy} />
             <span>Collect Web Vitals<small>After changing this setting, update the tracker snippet on your site.</small></span>
-          </label>
+          </label>}
         </>}
         {error && <p role="alert">{error}</p>}
         <div className={styles.actions}>

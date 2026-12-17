@@ -3,6 +3,7 @@ import { subDays } from 'date-fns';
 import { prisma } from './prisma';
 import { reportTimestamp } from './report-timestamp';
 import { verifySiteAccess } from './site-access';
+import { pageCountPaths } from './page-counts';
 
 export async function getAnalyticsContext(siteId: string, userId: string) {
   const access = await verifySiteAccess(userId, siteId);
@@ -29,7 +30,7 @@ export async function getAnalyticsContext(siteId: string, userId: string) {
       where: { siteId, timestamp: { gte: fromDate, lte: toDate } },
     }),
     prisma.$queryRaw<[{ count: bigint }]>`
-      SELECT COUNT(DISTINCT COALESCE("visitId", CONCAT(browser, '|', os, '|', device, '|', country, '|', language))) as count
+      SELECT COUNT(DISTINCT "visitId") as count
       FROM "Pageview"
       WHERE "siteId" = ${siteId}
         AND "timestamp" >= ${reportTimestamp(fromDate)}
@@ -85,7 +86,7 @@ export async function getAnalyticsContext(siteId: string, userId: string) {
   return {
     siteName: site.name,
     domain: site.domain,
-    visitors: Number(visitorsResult[0]?.count ?? 0),
+    visitors: pageCountPaths(site.orgId, site.domain) ? null : Number(visitorsResult[0]?.count ?? 0),
     pageviews: pageviewsCount,
     topPages: topPagesRaw.map((p) => `${p.pathname} (${p._count.id} views)`).join(', ') || 'No data',
     topReferrers: topReferrersRaw.map((r) => `${r.referrer} (${r._count.id})`).join(', ') || 'No referrer data',

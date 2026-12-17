@@ -11,7 +11,7 @@ import { ManageSite } from './ManageSite';
 import { SiteSetup } from './SiteSetup';
 import styles from './sites.module.css';
 
-export type DirectorySite = Omit<SiteWithStats, 'token'> & { projectId: string | null };
+export type DirectorySite = Omit<SiteWithStats, 'token'> & { projectId: string | null; countedPaths?: number };
 type Action = { type: 'add' } | { type: 'setup' | 'edit'; id: string };
 
 export function SiteDirectory({ sites, role, orgId }: {
@@ -88,7 +88,7 @@ export function SiteDirectory({ sites, role, orgId }: {
         </div>
         {matches.length ? <>
           <div className={styles.labels} aria-hidden="true">
-            <span>Website</span><span>Pageviews</span><span>Web Vitals</span><span>Monitors</span><span>Actions</span>
+            <span>Website</span><span>Pageviews</span><span>Collection</span><span>Monitors</span><span>Actions</span>
           </div>
           <ul className={styles.sites}>
             {matches.map((site) => {
@@ -106,7 +106,9 @@ export function SiteDirectory({ sites, role, orgId }: {
                   <strong>{site.pageviewCount.toLocaleString('en-US')}<span> {site.pageviewCount === 1 ? 'view' : 'views'}</span></strong>
                   {!site.active && <span>Paused</span>}
                 </div>
-                <span className={styles.vitals} data-on={site.collectWebVitals}><span>Vitals </span>{site.collectWebVitals ? 'On' : 'Off'}</span>
+                <span className={styles.vitals} data-on={site.active} title={site.countedPaths ? 'Server-side page counts only' : 'Browser tracker'}>
+                  {site.countedPaths ? 'Server' : site.collectWebVitals ? 'Browser + vitals' : 'Browser'}
+                </span>
                 <span className={styles.coverage}><DashboardIcon name="uptime" />{count} <span>enabled</span><span>{count === 1 ? 'monitor' : 'monitors'}</span></span>
                 <div className={styles.rowActions}>
                   {site.active && <Link href={`/overview?siteId=${site.id}`} prefetch={false} aria-label={`Analytics for ${site.name}`}><DashboardIcon name="analytics" />Analytics</Link>}

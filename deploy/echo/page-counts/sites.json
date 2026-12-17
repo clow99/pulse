@@ -1,0 +1,24 @@
+{
+  "workspace": "cam",
+  "workspaceIdSha256": "4f0159d44d99b3cdd3bc16a6874c7b1eda47fb28a8cc27c6696287e04428be93",
+  "pages": {
+    "aellosoftware.com": ["/", "/about", "/opportunities", "/security", "/privacy", "/terms", "/accessibility"],
+    "eflowpdf.com": ["/", "/data-processing", "/privacy", "/terms"],
+    "gatekyper.dev": ["/", "/product", "/use-cases", "/pricing", "/security", "/docs", "/docs/getting-started", "/docs/concepts", "/docs/architecture", "/docs/gateway", "/docs/mcp"],
+    "gitreaper.dev": ["/", "/how-it-works", "/use-cases", "/pricing", "/security", "/install", "/faq", "/privacy", "/terms", "/accessibility"],
+    "grizzlymailbox.com": ["/", "/privacy", "/terms", "/accessibility"],
+    "huddlechat.live": ["/", "/download", "/privacy", "/terms", "/accessibility"],
+    "mypantrypro.com": ["/", "/privacy", "/terms", "/accessibility"],
+    "nfcquickcard.com": ["/", "/privacy", "/terms", "/accessibility"],
+    "patchproof.dev": ["/", "/product", "/how-it-works", "/for-coding-agents", "/security", "/docs/quickstart", "/changelog", "/privacy", "/terms", "/accessibility"],
+    "reaperci.dev": ["/", "/security.html", "/vulnerability-disclosure.html", "/about.html", "/roadmap.html", "/compare/", "/compare/gitea.html", "/compare/coolify.html", "/compare/dokploy.html", "/compare/gitlab.html", "/compare/portainer.html", "/privacy", "/terms", "/accessibility"],
+    "reflexqr.com": ["/", "/demo", "/product", "/replenishment", "/integrations", "/partners", "/security", "/privacy", "/terms", "/accessibility"],
+    "scribbleplot.com": ["/"],
+    "spectralhue.com": ["/", "/privacy", "/terms"],
+    "tabyard.dev": ["/", "/architecture", "/security", "/roadmap", "/docs", "/alpha", "/privacy", "/terms", "/accessibility"],
+    "truecanadianmaps.com": ["/", "/downloads.html", "/privacy.html", "/terms.html", "/accessibility"],
+    "txtratyping.com": ["/", "/privacy", "/terms", "/accessibility"],
+    "velocityui.com": ["/", "/docs/introduction", "/docs", "/docs/installation", "/docs/theming", "/docs/button", "/docs/input", "/docs/dialog", "/docs/badge", "/docs/tabs", "/docs/avatar", "/docs/progress", "/docs/ai-guide", "/examples", "/examples/dashboard", "/examples/login", "/examples/team-chat", "/privacy", "/terms", "/accessibility"],
+    "vtune.app": ["/", "/docs/", "/docs/installation/", "/docs/discord-setup/", "/docs/first-run/", "/docs/configuration/", "/docs/reverse-proxy/", "/docs/storage-backups/", "/docs/upgrades/", "/docs/troubleshooting/", "/docs/commands/", "/docs/permissions-sharing/", "/docs/architecture/", "/docs/security/", "/docs/releases/", "/privacy", "/terms", "/accessibility"]
+  }
+}

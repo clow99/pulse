@@ -7,6 +7,7 @@ import { deriveCountry, deriveLanguage } from '@/lib/geo';
 import { domainMatches, getWebVitalRating, parseRevenueProperties } from '@/lib/tracking';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { cleanAnalyticsReferrer } from '@/lib/analytics-privacy';
+import { pageCountPaths } from '@/lib/page-counts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -46,10 +47,10 @@ export async function POST(request: Request) {
 
     const site = await prisma.site.findUnique({
       where: { token },
-      select: { id: true, domain: true, active: true, collectWebVitals: true },
+      select: { id: true, orgId: true, domain: true, active: true, collectWebVitals: true },
     });
 
-    if (!site || !site.active) {
+    if (!site || !site.active || pageCountPaths(site.orgId, site.domain)) {
       return NextResponse.json(
         { error: 'Invalid or inactive site token' },
         { status: 403, headers: corsHeaders }

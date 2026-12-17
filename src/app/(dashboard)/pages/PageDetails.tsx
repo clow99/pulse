@@ -44,10 +44,12 @@ export function PageDetails({ pathname, close }: { pathname: string; close: () =
         <ReportContent report={report}>
           {data?.timeseries.length ? <>
             <section>
-              <TrafficHistory data={data.timeseries} />
+              <TrafficHistory data={data.timeseries} countsOnly={!!selectedSite?.countedPaths} />
             </section>
-            <Sources title="Top referrers" rows={data.referrers} />
-            <Sources title="Devices" rows={data.devices} />
+            {!selectedSite?.countedPaths && <>
+              <Sources title="Top referrers" rows={data.referrers} />
+              <Sources title="Devices" rows={data.devices} />
+            </>}
           </> : <p>No pageviews for this path in the selected period.</p>}
         </ReportContent>
       </div>

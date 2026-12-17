@@ -4,6 +4,7 @@ import { prisma } from './prisma';
 import { reportTimestamp } from './report-timestamp';
 import { getAIProviderConfig, resolveAIProvider, streamChatCompletion } from './ai-providers';
 import { percentile } from './tracking';
+import { pageCountPaths } from './page-counts';
 
 interface LocalDateParts {
   year: number;
@@ -67,7 +68,7 @@ async function projectEvidence(projectId: string, periodStart: Date, periodEnd: 
         include: {
           services: {
             include: {
-              sites: { select: { id: true } },
+              sites: { select: { id: true, domain: true } },
               monitors: {
                 include: {
                   checks: { orderBy: { checkedAt: 'desc' }, take: 1 },
@@ -81,11 +82,19 @@ async function projectEvidence(projectId: string, periodStart: Date, periodEnd: 
     },
   });
   if (!project) return null;
-  const siteIds = project.environments.flatMap((environment) => environment.services.flatMap((service) => service.sites.map((site) => site.id)));
+  const sites = project.environments.flatMap((environment) => environment.services.flatMap((service) => service.sites));
   const monitorRows = project.environments.flatMap((environment) => environment.services.flatMap((service) => service.monitors));
   const previousStart = new Date(periodStart.getTime() - (periodEnd.getTime() - periodStart.getTime()));
 
-  const perSite = await Promise.all(siteIds.map(async (siteId) => {
+  const perSite = await Promise.all(sites.map(async ({ id: siteId, domain }) => {
+    const countsOnly = !!pageCountPaths(project.orgId, domain);
+    if (countsOnly) {
+      const [pageviews, previousPageviews] = await Promise.all([
+        prisma.pageview.count({ where: { siteId, timestamp: { gte: periodStart, lt: periodEnd } } }),
+        prisma.pageview.count({ where: { siteId, timestamp: { gte: previousStart, lt: periodStart } } }),
+      ]);
+      return { countsOnly, pageviews, previousPageviews, visitors: 0, previousVisitors: 0, events: 0, revenue: [], vitals: [] };
+    }
     const [pageviews, previousPageviews, visitors, previousVisitors, events, revenue, vitals] = await Promise.all([
       prisma.pageview.count({ where: { siteId, timestamp: { gte: periodStart, lt: periodEnd } } }),
       prisma.pageview.count({ where: { siteId, timestamp: { gte: previousStart, lt: periodStart } } }),
@@ -95,7 +104,7 @@ async function projectEvidence(projectId: string, periodStart: Date, periodEnd: 
       prisma.event.groupBy({ by: ['revenueCurrency'], where: { siteId, revenueValue: { not: null }, timestamp: { gte: periodStart, lt: periodEnd } }, _sum: { revenueValue: true } }),
       prisma.webVital.findMany({ where: { siteId, timestamp: { gte: periodStart, lt: periodEnd } }, select: { name: true, value: true, rating: true } }),
     ]);
-    return { pageviews, previousPageviews, visitors, previousVisitors, events, revenue: revenue.map((row) => ({ currency: row.revenueCurrency, amount: Number(row._sum.revenueValue ?? 0) })), vitals };
+    return { countsOnly, pageviews, previousPageviews, visitors, previousVisitors, events, revenue: revenue.map((row) => ({ currency: row.revenueCurrency, amount: Number(row._sum.revenueValue ?? 0) })), vitals };
   }));
   const deployments = await prisma.deployment.findMany({
     where: { projectId, deployedAt: { gte: periodStart, lt: periodEnd } },
@@ -108,6 +117,7 @@ async function projectEvidence(projectId: string, periodStart: Date, periodEnd: 
   return {
     projectId: project.id,
     name: project.name,
+    pageCountSites: perSite.filter(site => site.countsOnly).length,
     pageviews: perSite.reduce((sum, site) => sum + site.pageviews, 0),
     previousPageviews: perSite.reduce((sum, site) => sum + site.previousPageviews, 0),
     visitors: perSite.reduce((sum, site) => sum + site.visitors, 0),
@@ -142,13 +152,15 @@ function templateSummary(localDate: string, projects: Array<NonNullable<Awaited<
   const revenue = revenueByCurrency(projects.flatMap((project) => project.revenue));
   const actions = [];
   if (totals.incidents || totals.failing) actions.push('Investigate active monitor failures and open incidents.');
-  if (percentChange(totals.pageviews, totals.previousPageviews) <= -20) actions.push('Review acquisition sources and recent deployments behind the traffic decline.');
-  if (!actions.length) actions.push('No urgent action is required; continue watching traffic, conversions, and service health.');
+  const countSites = projects.reduce((sum, project) => sum + project.pageCountSites, 0);
+  if (percentChange(totals.pageviews, totals.previousPageviews) <= -20) actions.push('Check which pages lost traffic and review recent deployments.');
+  if (!actions.length) actions.push('No urgent action is required. Continue watching traffic and service health.');
   return [
     `# Daily brief — ${localDate}`,
     '',
-    `- ${totals.visitors} visitors (${percentChange(totals.visitors, totals.previousVisitors)}% vs prior day)`,
+    `- ${totals.visitors} visitors${countSites ? ' on sites measuring visits' : ''} (${percentChange(totals.visitors, totals.previousVisitors)}% vs prior day)`,
     `- ${totals.pageviews} pageviews (${percentChange(totals.pageviews, totals.previousPageviews)}% vs prior day)`,
+    ...(countSites ? [`- ${countSites} ${countSites === 1 ? 'site counts' : 'sites count'} page loads without identifying visitors.`] : []),
     `- ${totals.events} tracked events · ${revenue.map((row) => formatAmount(row.currency, row.amount)).join(', ') || 'No tracked'} revenue`,
     `- ${totals.failing} failing monitors, ${totals.incidents} open incidents, ${totals.deployments} deployments`,
     '',

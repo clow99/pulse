@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { pageCountPaths } from '@/lib/page-counts';
 import { siteMonitors, siteServiceSelect } from '@/lib/site-monitors';
 import { getWorkspace } from '../../workspace';
 import { SiteDirectory } from './SiteDirectory';
@@ -22,6 +23,7 @@ export default async function SitesPage() {
   return (
     <SiteDirectory orgId={orgId} role={role} sites={sites.map((site) => ({
       id: site.id, name: site.name, domain: site.domain, active: site.active,
+      countedPaths: pageCountPaths(orgId, site.domain)?.length,
       createdAt: site.createdAt.toISOString(), collectWebVitals: site.collectWebVitals,
       pageviewCount: site._count.pageviews, monitors: siteMonitors(site),
       projectId: site.service?.environment.projectId ?? null,

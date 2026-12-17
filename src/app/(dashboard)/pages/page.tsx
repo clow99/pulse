@@ -30,7 +30,8 @@ function PageTraffic() {
   const { siteId, data: current, previousData, loading, error, retry } = useSiteReport<PagesResponse>('pages', {
     page: String(page), limit: '20', sort, direction, ...(search ? { search } : {}),
   });
-  const { canManage } = useDashboard();
+  const { canManage, selectedSite } = useDashboard();
+  const countsOnly = !!selectedSite?.countedPaths;
   const data = current ?? previousData;
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
   function clearSearch() {
@@ -50,7 +51,7 @@ function PageTraffic() {
       ),
     },
     { key: 'views', header: 'Views', sortable: true },
-    { key: 'visitors', header: 'Visitors', sortable: true },
+    ...(countsOnly ? [] : [{ key: 'visitors', header: 'Visitors', sortable: true }]),
     {
       key: 'share', header: 'Share',
       render: (_, row) => {
@@ -83,7 +84,7 @@ function PageTraffic() {
           {data && <>
             <span><b>{data.total.toLocaleString()}</b> {data.total === 1 ? 'path' : 'paths'}</span>
             <span><b>{data.views.toLocaleString()}</b> {data.views === 1 ? 'view' : 'views'}</span>
-            <span><b>{data.visitors.toLocaleString()}</b> {data.visitors === 1 ? 'visitor' : 'visitors'}</span>
+            {!countsOnly && <span><b>{data.visitors.toLocaleString()}</b> {data.visitors === 1 ? 'visitor' : 'visitors'}</span>}
           </>}
         </span>
       </form>
@@ -111,7 +112,7 @@ function PageTraffic() {
         />
       )}
       {!!data?.total && <p className={styles.note}>
-        Share is the percentage of {search ? 'matching ' : ''}pageviews in this period. Visitor estimates count each visit once across all matching paths.
+        Share is the percentage of {search ? 'matching ' : ''}pageviews in this period. {countsOnly ? 'Pulse counts public page loads without identifying visitors.' : 'Visitor estimates count each visit once across all matching paths.'}
       </p>}
       {pathname !== undefined && <PageDetails pathname={pathname} close={() => setPathname(undefined)} />}
     </>
@@ -123,7 +124,7 @@ export default function PagesPage() {
   const range = useReportDateRange();
   return (
     <div className={`pulse-page ${styles.page}`}>
-      <SiteReportHeader title="Pages" description="Page traffic" range={range} />
+      <SiteReportHeader title="Pages" description={site?.countedPaths ? 'Server-side page counts' : 'Page traffic'} range={range} />
       {!site ? (
         <section className="pulse-overview-state">
           <DashboardIcon name="pages" width={32} height={32} />

@@ -68,6 +68,7 @@ export function AreaChart({
             />
             <YAxis
               {...chartAxis}
+              allowDecimals={false}
               width="auto"
               tickFormatter={defaultFormat}
             />

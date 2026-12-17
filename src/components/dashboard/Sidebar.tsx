@@ -7,11 +7,13 @@ import Link from 'next/link';
 import { usePathname, useSearchParams, useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { DashboardIcon } from './DashboardIcon';
+import { reportDescription } from './PageCountReport';
 
 interface Site {
   id: string;
   name: string;
   domain: string;
+  countedPaths?: number;
 }
 interface SidebarProps {
   orgName: string;
@@ -53,6 +55,7 @@ export function Sidebar({ orgName, sites, selectedSiteId, workspaceWide }: Sideb
   const menuButton = useRef<HTMLButtonElement>(null);
   const requestedSite = params.get('siteId');
   const siteId = selectedSiteId ?? sites[0]?.id;
+  const countsOnly = !!sites.find(site => site.id === selectedSiteId)?.countedPaths;
 
   useEffect(() => {
     if (workspaceWide || !siteId || requestedSite === siteId) return;
@@ -192,7 +195,7 @@ export function Sidebar({ orgName, sites, selectedSiteId, workspaceWide }: Sideb
           {sections.map((section) => (
             <div key={section.label} className="pulse-nav-section">
               <p>{section.label}</p>
-              {section.items.map(([path, label]) => (
+              {section.items.filter(([path]) => !countsOnly || !reportDescription(`/${path}`)).map(([path, label]) => (
                 <Link
                   key={path}
                   href={reportHref(path)}
