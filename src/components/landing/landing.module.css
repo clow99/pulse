@@ -71,8 +71,7 @@
 }
 .desktopNav,
 .headerActions,
-.heroActions,
-.footer nav {
+.heroActions {
   display: flex;
   align-items: center;
   gap: 26px;
@@ -82,16 +81,14 @@
   gap: 22px;
 }
 .desktopNav a,
-.signInLink,
-.footer nav a {
+.signInLink {
   padding-block: 10px;
   font-weight: 500;
   font-size: clamp(.85rem, 1.15vw, .9375rem);
   color: var(--pulse-text-body);
 }
 .desktopNav a:hover,
-.signInLink:hover,
-.footer nav a:hover {
+.signInLink:hover {
   color: #fff;
 }
 .headerCta,
@@ -677,8 +674,7 @@
 .privacySection,
 .agentSection,
 .faqSection,
-.accessSection,
-.footer {
+.accessSection {
   border-bottom: 1px solid var(--line);
 }
 .privacySection .sectionInner,
@@ -866,23 +862,6 @@
 .accessSection .primaryButton {
   flex-shrink: 0;
 }
-.footer .sectionInner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 25px;
-  padding-block: 25px;
-}
-.footer img {
-  display: block;
-  height: auto;
-}
-.footer nav {
-  flex-wrap: wrap;
-  gap: 9px 24px;
-}
-
 .mobileMenuRoot {
   display: none;
 }
@@ -1095,12 +1074,6 @@
     align-items: flex-start;
     flex-direction: column;
     padding-block: 38px;
-  }
-  .footer nav {
-    gap: 3px 15px;
-  }
-  .footer nav a {
-    font-size: 0.77rem;
   }
 }
 @media (max-width: 375px) {

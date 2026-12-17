@@ -4,7 +4,6 @@ import { LandingHeader } from '@/components/landing/LandingHeader';
 import { ProductTour } from '@/components/landing/ProductTour';
 import { AgentExample } from '@/components/landing/AgentExample';
 import { DashboardIcon } from '@/components/dashboard/DashboardIcon';
-import { PulseLogo } from '@/components/brand/PulseLogo';
 import { DEMO_SNAPSHOT } from '@/lib/demo-data';
 import styles from '@/components/landing/landing.module.css';
 
@@ -285,19 +284,6 @@ export default function LandingPage() {
           </div>
         </section>
       </main>
-      <footer id="landing-footer" className={styles.footer}>
-        <div className={styles.sectionInner}>
-          <Link href="/" aria-label="Pulse home">
-            <PulseLogo width={96} />
-          </Link>
-          <nav aria-label="Footer navigation">
-            <a href="#product">Product tour</a>
-            <Link href="/self-host">Self-hosting</Link>
-            <Link href="/demo">Preview access</Link>
-            <Link href="/login">Sign in</Link>
-          </nav>
-        </div>
-      </footer>
     </div>
   );
 }

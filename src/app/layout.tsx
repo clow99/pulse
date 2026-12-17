@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
-import Link from 'next/link';
+import { SiteFooter } from '@/components/SiteFooter';
 import '@velocityuikit/velocityui/dist/style.css';
 import './globals.css';
 
@@ -57,14 +57,7 @@ export default function RootLayout({
     <html lang="en" className={`vui-theme-midnight ${GeistSans.variable} ${GeistMono.variable}`}>
       <body>
         {children}
-        <footer className="pulse-policy-footer" aria-label="Website information">
-          <span>Pulse · Cameron Low</span>
-          <nav aria-label="Policies">
-            <Link href="/privacy">Privacy</Link>
-            <Link href="/terms">Terms</Link>
-            <Link href="/accessibility">Accessibility</Link>
-          </nav>
-        </footer>
+        <SiteFooter />
       </body>
     </html>
   );

@@ -1,0 +1,117 @@
+.compact,
+.landing,
+.credit,
+.links nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.compact,
+.landing {
+  gap: 1.5rem;
+  color: var(--pulse-text-muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+
+.compact {
+  padding: 10px 18px;
+}
+
+.credit {
+  gap: .5rem;
+}
+
+.credit img {
+  display: block;
+  height: auto;
+}
+
+.compact .credit::after {
+  content: '';
+  height: 1rem;
+  margin-left: 1rem;
+  border-right: 1px solid var(--pulse-border-strong);
+}
+
+.links nav {
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.compact a,
+.landing a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 4px;
+  color: var(--pulse-text-secondary);
+}
+
+.links a:hover,
+.links a[aria-current] {
+  color: var(--pulse-accent);
+  text-decoration: underline;
+  text-underline-offset: .3em;
+}
+
+.compact a:focus-visible,
+.landing a:focus-visible {
+  outline: 2px solid var(--pulse-accent);
+  outline-offset: 3px;
+}
+
+.landing {
+  width: min(1360px, 90%);
+  margin-inline: auto;
+  padding-block: 24px;
+  justify-content: space-between;
+}
+
+.landing .credit {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.landing nav {
+  justify-content: flex-end;
+}
+
+.product a {
+  color: var(--pulse-text-body);
+  font-size: .9rem;
+  font-weight: 500;
+}
+
+@media (min-width: 768px) {
+  .compact { margin-inline-start: var(--rail-width, 0px); }
+}
+
+@media (max-width: 650px) {
+  .compact,
+  .landing {
+    flex-direction: column;
+    gap: 0;
+  }
+  .compact .credit::after { display: none; }
+  .landing .credit { flex-direction: row; align-items: center; gap: .75rem; }
+  .landing nav { justify-content: center; }
+}
+
+@media (max-width: 510px) {
+  .links .product {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0 1rem;
+    padding-block: .5rem;
+    border-bottom: 1px solid var(--pulse-border);
+    margin-bottom: .5rem;
+  }
+  .product a { justify-content: center; }
+}
+
+@media print {
+  .compact, .landing { display: none; }
+}
