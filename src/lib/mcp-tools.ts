@@ -9,6 +9,7 @@ import {
   writeAgentAuditLog,
 } from './agent-auth';
 import { prisma } from './prisma';
+import { getAppHealth, listDiagnosticSites } from './app-health';
 import {
   AGENT_REPORTS,
   runAgentReport,
@@ -96,6 +97,46 @@ async function runReportTool(
 }
 
 export function registerPulseMcpTools(server: McpServer) {
+  server.registerTool(
+    'list_sites',
+    {
+      title: 'List monitored sites',
+      description: 'Find sites available for diagnostics and see when each last reported a pageview, event or Web Vital.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async (_args, extra) => {
+      const context = authContext(extra.authInfo);
+      if (!hasAgentScopes(context.scopes, ['diagnostics:read'])) {
+        await writeAgentAuditLog({ context, action: 'agent.scope_denied', outcome: 'failure', toolName: 'list_sites', scopes: ['diagnostics:read'] });
+        throw new Error('Insufficient agent token scope');
+      }
+      const sites = await listDiagnosticSites(context);
+      await writeAgentAuditLog({ context, action: 'mcp.tool', outcome: 'success', toolName: 'list_sites', scopes: ['diagnostics:read'] });
+      return jsonToolResult({ sites });
+    }
+  );
+
+  server.registerTool(
+    'get_app_health',
+    {
+      title: 'Compare app health',
+      description: 'Compare the last 1–168 hours with the prior equal window. Includes visits, Web Vitals, and top ten Pulse Next actions and error groups by affected visits, route and release. Visits are temporary sessions. No samples means unknown health.',
+      inputSchema: { siteId: dateRangeShape.siteId, hours: z.number().int().min(1).max(168).default(24) },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ siteId, hours }, extra) => {
+      const context = authContext(extra.authInfo);
+      await requireAgentSiteAccess(context, siteId, ['diagnostics:read']);
+      const data = await getAppHealth(siteId, hours);
+      await writeAgentAuditLog({
+        context, siteId, action: 'mcp.tool', outcome: 'success', toolName: 'get_app_health',
+        scopes: ['diagnostics:read'], metadata: { hours },
+      });
+      return jsonToolResult(data);
+    }
+  );
+
   server.registerTool(
     'get_overview',
     {

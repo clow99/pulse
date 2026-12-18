@@ -11,6 +11,7 @@ export const AGENT_SCOPES = [
   'uptime:read',
   'reports:generate',
   'portfolio:read',
+  'diagnostics:read',
   'deployments:write',
 ] as const;
 
@@ -220,6 +221,14 @@ export function getAgentContextFromAuthInfo(
   };
 }
 
+export function agentSiteFilter(context: AgentAuthContext): Prisma.SiteWhereInput {
+  return {
+    orgId: context.orgId,
+    ...(context.siteId ? { id: context.siteId } : {}),
+    ...(context.projectId ? { service: { environment: { projectId: context.projectId } } } : {}),
+  };
+}
+
 export async function requireAgentSiteAccess(
   context: AgentAuthContext,
   siteId: string,
@@ -251,8 +260,8 @@ export async function requireAgentSiteAccess(
     throw new Error('Agent token is not allowed to access this site');
   }
 
-  const site = await prisma.site.findUnique({
-    where: { id: siteId },
+  const site = await prisma.site.findFirst({
+    where: { ...agentSiteFilter(context), id: siteId },
     select: { id: true, orgId: true, name: true, domain: true },
   });
 

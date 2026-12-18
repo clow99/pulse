@@ -56,6 +56,8 @@ describe('patched dependency contracts', () => {
 
     const listed = await rpcResult(await handler(rpcRequest('tools/list')));
     expect(listed.tools).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'list_sites' }),
+      expect.objectContaining({ name: 'get_app_health' }),
       expect.objectContaining({ name: 'get_overview' }),
       expect.objectContaining({ name: 'generate_report_data' }),
     ]));

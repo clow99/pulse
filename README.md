@@ -131,6 +131,10 @@ docker compose up -d app
 
 The application never migrates the database during startup.
 
+## Private app diagnostics
+
+For Next.js apps such as cameronlow.com and Any2Image, use the [opt-in integration and Codex setup guide](docs/app-diagnostics.md). It covers the per-site relay, feature and error categories, protected routes, and separate read-only access for Codex.
+
 ## Tracker Script
 
 Add the following snippet to any site you want to track:
@@ -220,6 +224,7 @@ Supported scopes:
 | Scope | Allows |
 | ----- | ------ |
 | `analytics:read` | Overview, pages, and acquisition reports |
+| `diagnostics:read` | Discover permitted sites and compare aggregate visits, app errors, actions and Web Vitals |
 | `events:read` | Custom event reports |
 | `uptime:read` | Uptime reports and summaries |
 | `reports:generate` | Multi-report bundles for custom reports and charts |
@@ -240,6 +245,8 @@ Authorization: Bearer pulse_at_...
 
 Registered MCP tools:
 
+- `list_sites`
+- `get_app_health`
 - `get_overview`
 - `get_pages_report`
 - `get_events_report`

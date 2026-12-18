@@ -21,9 +21,10 @@ const SCOPES = [
   'uptime:read',
   'reports:generate',
   'portfolio:read',
+  'diagnostics:read',
   'deployments:write',
 ];
-const DEFAULT_SCOPES = SCOPES.filter((scope) => scope !== 'deployments:write');
+const DEFAULT_SCOPES = SCOPES.filter((scope) => !['diagnostics:read', 'deployments:write'].includes(scope));
 interface ProjectOption { id: string; name: string; slug: string }
 
 export default function AgentTokensPage() {
@@ -52,7 +53,7 @@ export default function AgentTokensPage() {
     try {
       const [tokensRes, sitesRes, projectsRes] = await Promise.all([
         fetch(`/api/agent-tokens?orgId=${orgId}`),
-        fetch('/api/sites'),
+        fetch(`/api/sites?orgId=${orgId}`),
         fetch(`/api/projects?orgId=${orgId}`),
       ]);
       if (tokensRes.ok) setTokens(await tokensRes.json());
@@ -246,19 +247,19 @@ export default function AgentTokensPage() {
             <div className="pulse-agent-guide">
               <div>
                 <strong>1. Create a scoped token</strong>
-                <p>Use organization scope for reporting agents or site scope for client-specific automation.</p>
+                <p>For Codex, select one site and choose diagnostics only. Set an expiry date.</p>
               </div>
               <div>
                 <strong>2. Connect to MCP</strong>
                 <p>Use <code>/api/mcp</code> with <code>Authorization: Bearer pulse_at_...</code>.</p>
               </div>
               <div>
-                <strong>3. Ask for decision-ready reports</strong>
-                <p>Try: “Summarize AI-source visitors, revenue, funnel drop-off, uptime, and active insights for the last 30 days.”</p>
+                <strong>3. Compare app health</strong>
+                <p>Ask which features people used, which errors affected the most visits and what slowed down in the last 24 hours.</p>
               </div>
             </div>
             <div className="pulse-agent-tools">
-              {['get_overview', 'get_ai_sources_report', 'get_revenue_report', 'get_funnels_report', 'get_performance_report', 'get_insights_report', 'get_daily_brief', 'get_project_status', 'generate_report_data'].map((tool) => (
+              {['list_sites', 'get_app_health', 'get_overview', 'get_ai_sources_report', 'get_revenue_report', 'get_funnels_report', 'get_performance_report', 'get_insights_report', 'get_daily_brief', 'get_project_status', 'generate_report_data'].map((tool) => (
                 <Badge key={tool} variant="default">{tool}</Badge>
               ))}
             </div>
@@ -328,6 +329,12 @@ export default function AgentTokensPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <span style={{ fontSize: '0.75rem', color: 'var(--pulse-text-secondary)' }}>
                   Scopes
+                </span>
+                <Button type="button" variant="secondary" size="sm" onClick={() => setScopes(['diagnostics:read'])}>
+                  Diagnostics only
+                </Button>
+                <span style={{ fontSize: '0.8125rem', color: 'var(--pulse-text-secondary)' }}>
+                  Read aggregate visits, actions, errors and speed. Excludes event details and write access.
                 </span>
                 {SCOPES.map((scope) => (
                   <label key={scope} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>

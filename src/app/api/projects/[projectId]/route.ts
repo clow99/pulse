@@ -36,6 +36,13 @@ export async function DELETE(_request: Request, context: Context) {
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { projectId } = await context.params;
   if (!await verifyProjectAccess(session.user.id, projectId, ['owner'])) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  await prisma.project.delete({ where: { id: projectId } });
+  await prisma.$transaction(async (tx) => {
+    // Project deletion nulls the foreign key. A former project credential must
+    // never become organization-wide, including after a later rotation.
+    await tx.agentToken.updateMany({
+      where: { projectId }, data: { revokedAt: new Date(), scopes: [] },
+    });
+    await tx.project.delete({ where: { id: projectId } });
+  });
   return NextResponse.json({ success: true });
 }
