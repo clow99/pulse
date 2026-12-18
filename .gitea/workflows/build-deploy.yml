@@ -10,8 +10,10 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-web:
-    runs-on: ubuntu-latest
+  verify:
+    runs-on: home-pulse-check
+    container: node:24.22.2-bookworm
+    timeout-minutes: 35
     services:
       postgres:
         image: postgres:16
@@ -20,6 +22,7 @@ jobs:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: pulse_test
         options: >-
+          --cpus=0.5 --memory=384m --memory-swap=384m --pids-limit=128
           --health-cmd="pg_isready -U postgres -d pulse_test"
           --health-interval=10s
           --health-timeout=5s
@@ -29,42 +32,25 @@ jobs:
       NPM_CONFIG_AUDIT: "false"
       NPM_CONFIG_FUND: "false"
       NPM_CONFIG_MAXSOCKETS: "10"
-      NPM_CACHE_DIR: ~/.npm
+      NPM_CACHE_DIR: /tmp/pulse-npm
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/pulse_test?schema=public
       NEXTAUTH_SECRET: test-secret
       NEXTAUTH_URL: http://localhost:3000
       NEXT_PUBLIC_APP_URL: http://localhost:3000
-      PULSE_REGISTRY: 10.0.0.2:5000
-      SKOPEO_IMAGE: quay.io/skopeo/stable@sha256:c4c8a9d6fc95e331fa92fc31de3f6c9b5fe4761c82f0acb99669eef067fb7c33
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Setup Node.js (with caching)
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24.22.2"
-          cache: "npm"
-          cache-dependency-path: |
-            package-lock.json
-            **/package-lock.json
-
-      - name: Restore npm cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.NPM_CACHE_DIR }}
-          key: npm-${{ runner.os }}-node24-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            npm-${{ runner.os }}-node24-
+          persist-credentials: false
 
       - name: Install dependencies
         run: |
           npm ci --no-audit --no-fund --prefer-offline --legacy-peer-deps --cache "${NPM_CACHE_DIR}"
 
       - name: Guard Prisma schema changes include migrations
+        shell: bash
         run: |
           set -euo pipefail
 
@@ -129,61 +115,125 @@ jobs:
       - name: Run Next.js build
         run: npm run build
 
-      - name: Set image metadata
-        run: echo "OCI_CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
-
-      - name: Build web Docker image
-        run: >-
-          docker build -f Dockerfile
-          --build-arg PULSE_RELEASE_SHA=${{ github.sha }}
-          --build-arg PULSE_SCHEMA_VERSION=20260713010000_project_intelligence_v1
-          --build-arg OCI_SOURCE=https://git.cameronlow.com/cam/pulse
-          --build-arg OCI_REVISION=${{ github.sha }}
-          --build-arg OCI_CREATED=${OCI_CREATED}
-          -t pulse:latest .
-
-      - name: Build migration Docker image
-        run: >-
-          docker build -f Dockerfile --target migrator
-          --build-arg PULSE_RELEASE_SHA=${{ github.sha }}
-          --build-arg PULSE_SCHEMA_VERSION=20260713010000_project_intelligence_v1
-          --build-arg OCI_SOURCE=https://git.cameronlow.com/cam/pulse
-          --build-arg OCI_REVISION=${{ github.sha }}
-          --build-arg OCI_CREATED=${OCI_CREATED}
-          -t pulse-migrate:latest .
-
-      - name: Verify web image exists
+  home-images:
+    needs: [verify]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: home-pulse-check
+    container: node:22-bookworm
+    timeout-minutes: 40
+    outputs:
+      published: ${{ steps.home.outputs.published }}
+      web: ${{ steps.home.outputs.web }}
+      migrate: ${{ steps.home.outputs.migrate }}
+    steps:
+      - name: Build verified images on VM104
+        id: home
         run: |
-          docker image inspect pulse:latest > /dev/null
-          docker image inspect pulse-migrate:latest > /dev/null
+          set -eu
+          # The scoped home controller fetches this exact revision from Gitea.
+          # This waiting container has no registry credentials or Docker socket.
+          test ! -S /var/run/docker.sock
+          i=0
+          until [ -f /tmp/home-result.json ]; do
+            i=$((i+1))
+            if [ "$i" -gt 455 ]; then echo 'Home builder timed out. Release held.' >&2; exit 1; fi
+            if [ $((i%24)) -eq 0 ]; then echo "Waiting for the verified home image ($((i*5))s)"; fi
+            sleep 5
+          done
+          node <<'NODE'
+          const fs = require("node:fs");
+          const result = JSON.parse(fs.readFileSync("/tmp/home-result.json", "utf8"));
+          if (result.sha !== process.env.GITHUB_SHA || result.project !== "pulse" ||
+              result.run !== Number(process.env.GITHUB_RUN_NUMBER) || result.trial !== false) {
+            throw Error("Home build identity mismatch");
+          }
+          if (!["published", "held"].includes(result.state) || result.stage !== "complete") {
+            throw Error("Home image failed at " + result.stage + " (" + result.reason + ")");
+          }
+          if (result.trial && (result.state !== "held" || result.reason !== "private-pilot")) throw Error("Invalid pilot result");
+          for (const part of "web|migrate".split("|")) {
+            const image = result.images[part];
+            if (!image || !/^sha256:[0-9a-f]{64}$/.test(image.digest) || !(image.bytes > 0 && image.bytes <= 536870912)) throw Error("Invalid home receipt");
+            console.log("Verified " + part + " " + image.digest + " " + image.bytes + " bytes");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, part + "=" + image.digest + "\n");
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "published=" + (result.state === "published") + "\n");
+          if (result.state === "held") console.log("::warning::Home build verified. Publication held (" + result.reason + "). Current deployment unchanged.");
+          NODE
 
-      - name: Verify production image against CI database
-        run: bash scripts/smoke-release-image.sh pulse:latest "$GITHUB_SHA"
-
-      - name: Push web image (immutable)
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+  promote:
+    needs: home-images
+    if: needs.home-images.outputs.published == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.22.2"
+      - name: Verify both digests and promote the migration image
+        env:
+          CI_READ: ${{ github.token }}
+          HOME_PUBLISHED: ${{ needs.home-images.outputs.published }}
+          DIGEST_WEB: ${{ needs.home-images.outputs.web }}
+          DIGEST_MIGRATE: ${{ needs.home-images.outputs.migrate }}
         run: |
-          docker run --rm --network host \
-            -v /var/run/docker.sock:/var/run/docker.sock \
-            "$SKOPEO_IMAGE" copy --dest-tls-verify=false \
-            docker-daemon:pulse:latest "docker://$PULSE_REGISTRY/pulse:sha-${{ github.sha }}"
-
-      - name: Push migration image (immutable)
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          docker run --rm --network host \
-            -v /var/run/docker.sock:/var/run/docker.sock \
-            "$SKOPEO_IMAGE" copy --dest-tls-verify=false \
-            docker-daemon:pulse-migrate:latest "docker://$PULSE_REGISTRY/pulse-migrate:sha-${{ github.sha }}"
-
-      - name: Push migration image (live)
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          docker run --rm --network host \
-            -v /var/run/docker.sock:/var/run/docker.sock \
-            "$SKOPEO_IMAGE" copy --dest-tls-verify=false \
-            docker-daemon:pulse-migrate:latest "docker://$PULSE_REGISTRY/pulse-migrate:live"
-
+          node <<'NODE'
+          const { createHash } = require("node:crypto");
+          const sha = process.env.GITHUB_SHA;
+          const published = process.env.HOME_PUBLISHED;
+          const check = (valid, reason) => { if (!valid) throw new Error(reason); };
+          const get = async (url, options = {}) => {
+            const response = await fetch(url, { ...options, redirect: "error", signal: AbortSignal.timeout(15000) });
+            check(response.ok, "Required release check returned HTTP " + response.status);
+            return response;
+          };
+          const hash = bytes => "sha256:" + createHash("sha256").update(bytes).digest("hex");
+          async function admission() {
+            check(published === "true" && /^[a-f0-9]{40}$/.test(sha), "Missing home build approval");
+            for (const [ip, host, reserve] of [["10.0.0.3", "jasper", 40], ["10.0.0.2", "atlas", 25]]) {
+              const metrics = (await (await get("http://" + ip + ":9100/metrics")).text()).split("\n");
+              const value = key => Number(metrics.find(line => line.startsWith(key + '{host="' + host + '"} '))?.split(" ")[1]);
+              const age = Date.now()/1000 - value("vps_storage_inventory_timestamp_seconds");
+              check(age >= -30 && age <= 180 && value("vps_filesystem_avail_bytes") >= reserve * 2**30, host + " storage hold");
+              if (host === "atlas") check(value("vps_registry_integrity_failed") === 0, "Registry integrity hold");
+            }
+            const headers = process.env.CI_READ ? { Authorization: "token " + process.env.CI_READ } : {};
+            const head = await (await get("https://git.cameronlow.com/api/v1/repos/cam/pulse/branches/main", { headers })).json();
+            check(head.commit?.id === sha, "This revision is no longer the tip of main");
+          }
+          const manifestURL = (image, tag) => "http://10.0.0.2:5000/v2/" + image + "/manifests/" + tag;
+          const accept = "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json";
+          async function read(image, tag, digest) {
+            check(/^sha256:[a-f0-9]{64}$/.test(digest), "Missing verified digest for " + image);
+            const response = await get(manifestURL(image, tag), { headers: { Accept: accept } });
+            const raw = Buffer.from(await response.arrayBuffer());
+            check(response.headers.get("Docker-Content-Digest") === digest && hash(raw) === digest, "Unexpected image digest");
+            const manifest = JSON.parse(raw);
+            check(accept.split(", ").includes(manifest.mediaType) && /^sha256:[a-f0-9]{64}$/.test(manifest.config.digest), "Not an image manifest");
+            const config = Buffer.from(await (await get("http://10.0.0.2:5000/v2/" + image + "/blobs/" + manifest.config.digest)).arrayBuffer());
+            check(hash(config) === manifest.config.digest, "Image metadata digest mismatch");
+            const labels = JSON.parse(config).config.Labels;
+            check(labels["org.opencontainers.image.revision"] === sha && labels["org.opencontainers.image.source"] === "https://git.cameronlow.com/cam/pulse", "Revision or source mismatch");
+            return { image, raw, type: manifest.mediaType, digest };
+          }
+          async function promote(candidate, tag) {
+            await admission();
+            const { image, raw, type, digest } = candidate;
+            await get(manifestURL(image, tag), { method: "PUT", body: raw, headers: { "Content-Type": type } });
+            await read(image, tag, digest);
+            console.log(image + ":" + tag + " verified at " + digest);
+          }
+          async function main() {
+            await admission();
+            const candidate_web = await read("pulse", "sha-" + sha, process.env.DIGEST_WEB);
+            const candidate_migrate = await read("pulse-migrate", "sha-" + sha, process.env.DIGEST_MIGRATE);
+            await promote(candidate_migrate, "live");
+          }
+          main().catch(error => { console.error(error.message); process.exitCode = 1; });
+          NODE
       - name: Promote tested web image and verify Echo deployment
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: node scripts/release-to-echo.mjs
